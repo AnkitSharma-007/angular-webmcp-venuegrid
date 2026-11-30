@@ -1,0 +1,46 @@
+// Material 3 theme. `theme-type: color-scheme` emits light-dark() values, so the color-scheme
+// property set on :root[data-theme] (see _tokens.scss) switches Material and the --vg-* tokens
+// together. Teal is never a Material palette color.
+@use '@angular/material' as mat;
+@use 'theme-colors' as vg;
+
+html {
+  @include mat.theme(
+    (
+      color: (
+        primary: vg.$primary-palette,
+        tertiary: vg.$tertiary-palette,
+        theme-type: color-scheme,
+      ),
+      typography: (
+        plain-family: 'DM Sans',
+        brand-family: 'Space Grotesk',
+        bold-weight: 600,
+        medium-weight: 500,
+        regular-weight: 400,
+      ),
+      density: -1,
+    )
+  );
+
+  @include mat.theme-overrides(
+    (
+      primary: var(--vg-cobalt),
+      on-primary: var(--vg-on-cobalt),
+      surface: var(--vg-surface),
+      on-surface: var(--vg-ink),
+      on-surface-variant: var(--vg-ink-muted),
+      surface-container-lowest: var(--vg-surface),
+      surface-container-low: var(--vg-surface),
+      surface-container: var(--vg-surface-muted),
+      surface-container-high: var(--vg-surface-muted),
+      outline: var(--vg-ink-muted),
+      outline-variant: var(--vg-border),
+      error: var(--vg-vermilion),
+      background: var(--vg-canvas-bg),
+      corner-small: var(--vg-radius-sm),
+      corner-medium: var(--vg-radius-md),
+      corner-large: var(--vg-radius-lg),
+    )
+  );
+}

@@ -1,0 +1,90 @@
+@use 'tokens';
+@use 'motion';
+@use 'theme';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--vg-canvas-bg);
+  color: var(--vg-ink);
+  font:
+    400 14px/1.45 var(--vg-font-ui),
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.vg-display {
+  font-family: var(--vg-font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.vg-mono {
+  font-family: var(--vg-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.vg-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vg-ink-muted);
+}
+
+// Thin scrollbars.
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vg-border) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--vg-border);
+  border-radius: var(--vg-radius-pill);
+}
+
+:focus-visible {
+  outline: 2px solid var(--vg-cobalt);
+  outline-offset: 2px;
+}
+
+// ThemePreference adds this class for 340 ms around a toggle only, so these transitions never
+// run during normal interaction.
+html.vg-theme-switching *,
+html.vg-theme-switching *::before {
+  transition:
+    background-color var(--vg-dur-slow),
+    color var(--vg-dur-slow),
+    border-color var(--vg-dur-slow),
+    fill var(--vg-dur-slow),
+    stroke var(--vg-dur-slow) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22">
+  <style>
+    .ink { fill: none; stroke: #181a1f; stroke-width: 1.5; }
+    .cobalt { fill: #1b4fd8; }
+    @media (prefers-color-scheme: dark) {
+      .ink { stroke: #f3f1ec; }
+      .cobalt { fill: #60a5fa; }
+    }
+  </style>
+  <rect class="cobalt" x="2" y="2" width="8" height="8" />
+  <rect class="ink" x="12.75" y="2.75" width="6.5" height="6.5" />
+  <rect class="ink" x="2.75" y="12.75" width="6.5" height="6.5" />
+  <rect class="ink" x="12.75" y="12.75" width="6.5" height="6.5" />
+</svg>
