@@ -251,6 +251,19 @@ describe('suggestSeparation', () => {
     expect(suggestSeparation(circle(1, 1, 1), circle(1, 1, 0.5), 1.2, tiny)).toBeNull();
   });
 
+  it('pushes an overlapping mover away from the other shape, not through it', () => {
+    expect(suggestSeparation(circle(6.7, 7, 1), circle(5, 7, 1), 1.2, VENUE)).toEqual({
+      axis: 'x',
+      op: '>=',
+      value: 8.2,
+    });
+    expect(suggestSeparation(circle(10, 2.5, 1), rect(10, 1.1, 4.5, 0.9), 0, VENUE)).toEqual({
+      axis: 'y',
+      op: '>=',
+      value: 3,
+    });
+  });
+
   it('copes with coincident centers', () => {
     const result = suggestSeparation(circle(10, 7, 1), circle(10, 7, 1), 1.2, VENUE);
     expect(result).toEqual({ axis: 'x', op: '>=', value: 13.2 });

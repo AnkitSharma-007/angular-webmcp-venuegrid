@@ -218,9 +218,12 @@ export function suggestSeparation(
   required: number,
   venue: VenueDimensions,
 ): Separation | null {
-  const { pa, pb } = nearestPoints(mover, other);
-  let vx = pa.x - pb.x;
-  let vy = pa.y - pb.y;
+  const { pa, pb, gap } = nearestPoints(mover, other);
+  // For overlapping shapes `pa - pb` points *toward* the other shape, which would suggest moving
+  // through it. Use the center-to-center direction there (the same fallback R4.3 uses for
+  // degenerate vectors); separated pairs, including the seed, keep `pa - pb`.
+  let vx = gap < 0 ? 0 : pa.x - pb.x;
+  let vy = gap < 0 ? 0 : pa.y - pb.y;
   if (Math.hypot(vx, vy) < EPS) {
     vx = mover.cx - other.cx;
     vy = mover.cy - other.cy;
