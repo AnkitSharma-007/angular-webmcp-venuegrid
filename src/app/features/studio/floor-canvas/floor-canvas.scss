@@ -16,6 +16,10 @@
   display: block;
   width: 100%;
   height: 100%;
+
+  &.is-panning {
+    cursor: grabbing;
+  }
 }
 
 .vg-world * {
@@ -138,6 +142,19 @@
 .vg-table {
   cursor: grab;
   outline: none;
+
+  &.is-dragging {
+    cursor: grabbing;
+  }
+
+  &.is-dragging .vg-table-body {
+    opacity: 0.96;
+  }
+
+  // The art group moves, never the outer group, whose transform places the table.
+  &.is-shaking .vg-table-art {
+    animation: vg-shake var(--vg-dur-slow) var(--vg-ease-standard);
+  }
 }
 
 .vg-table-body > * {
@@ -263,4 +280,67 @@
   fill: none;
   stroke: var(--vg-ink);
   stroke-width: 1px;
+}
+
+// Layer 9: the drag aids
+.vg-guide {
+  fill: none;
+  stroke: var(--vg-cobalt);
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.vg-coord-tag {
+  pointer-events: none;
+  animation: vg-rise-in 120ms var(--vg-ease-emphasized);
+
+  rect {
+    fill: var(--vg-glass);
+    stroke: var(--vg-border);
+    stroke-width: 1px;
+  }
+
+  text {
+    fill: var(--vg-ink);
+    font: 500 0.24px var(--vg-font-mono);
+  }
+}
+
+.vg-pinned-hint {
+  fill: var(--vg-vermilion);
+  font: 600 0.26px var(--vg-font-ui);
+  paint-order: stroke;
+  stroke: var(--vg-canvas-bg);
+  stroke-width: 4px;
+  pointer-events: none;
+  animation: vg-hint-fade 2.2s ease-out both;
+}
+
+@keyframes vg-hint-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  // A 300 ms vermilion flash replaces the shake.
+  .vg-table.is-shaking .vg-table-art {
+    animation: none;
+  }
+
+  .vg-table.is-shaking .vg-table-body > * {
+    animation: vg-flash 300ms linear;
+  }
+}
+
+@keyframes vg-flash {
+  50% {
+    stroke: var(--vg-vermilion);
+  }
 }

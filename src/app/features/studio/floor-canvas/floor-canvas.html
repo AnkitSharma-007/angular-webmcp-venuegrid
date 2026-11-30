@@ -1,4 +1,14 @@
-<svg class="vg-canvas" role="group" [attr.aria-label]="ariaLabel()">
+<svg
+  #svg
+  class="vg-canvas"
+  role="group"
+  [class.is-panning]="panning()"
+  [attr.aria-label]="ariaLabel()"
+  (pointerdown)="startPointer($event)"
+  (pointermove)="movePointer($event)"
+  (pointerup)="endPointer($event)"
+  (pointercancel)="abortPointer($event)"
+>
   <!-- Layer 0: shared definitions -->
   <defs>
     <pattern
@@ -178,6 +188,10 @@
           [class.is-pinned]="t.pinned"
           [class.is-vip]="t.vip"
           [class.is-over]="t.overCapacity"
+          [class.is-dragging]="t.dragging"
+          [class.is-shaking]="t.shaking"
+          (keydown.enter)="activateTable(t.id, $event)"
+          (keydown.space)="activateTable(t.id, $event)"
         >
           <g class="vg-table-art">
             <g class="vg-table-body" [attr.filter]="'url(#' + ids.shadow + ')'">
@@ -244,6 +258,26 @@
         </g>
       }
     </g>
+
+    <!-- Layer 9: drag guides, coordinate tag and the pinned hint -->
+    @if (interaction(); as ix) {
+      <g class="vg-layer-interaction">
+        @if (ix.drag; as drag) {
+          <path class="vg-guide" [attr.d]="drag.guides" />
+          <g class="vg-coord-tag" [attr.transform]="drag.tagTransform">
+            <rect x="0" y="0" [attr.width]="drag.tagWidth" height="0.5" rx="0.25" />
+            <text [attr.x]="drag.tagTextX" y="0.25" dy="0.08" text-anchor="middle">
+              {{ drag.tag }}
+            </text>
+          </g>
+        }
+        @if (ix.hint; as hint) {
+          <text class="vg-pinned-hint" [attr.x]="hint.x" [attr.y]="hint.y" text-anchor="middle">
+            {{ pinnedHint }}
+          </text>
+        }
+      </g>
+    }
   </g>
 
   <!-- One circle or rounded rectangle; it must live inside the svg so its elements are svg elements -->
