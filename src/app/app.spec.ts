@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { ApprovalBar } from './shell/approval-bar/approval-bar';
 import { StudioHud } from './shell/studio-hud/studio-hud';
+import { WebMcpInspector } from './shell/webmcp-inspector/webmcp-inspector';
 
 @Component({
   selector: 'vg-studio-hud',
@@ -21,12 +22,19 @@ class StubStudioHud {
 })
 class StubApprovalBar {}
 
+@Component({
+  selector: 'vg-webmcp-inspector',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class StubWebMcpInspector {}
+
 describe('App', () => {
   function create() {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     TestBed.overrideComponent(App, {
-      remove: { imports: [StudioHud, ApprovalBar] },
-      add: { imports: [StubStudioHud, StubApprovalBar] },
+      remove: { imports: [StudioHud, ApprovalBar, WebMcpInspector] },
+      add: { imports: [StubStudioHud, StubApprovalBar, StubWebMcpInspector] },
     });
     return TestBed.createComponent(App);
   }
@@ -38,6 +46,13 @@ describe('App', () => {
     expect(host.querySelector('vg-studio-hud')).not.toBeNull();
     expect(host.querySelector('vg-approval-bar')).not.toBeNull();
     expect(host.querySelector('mat-sidenav-container router-outlet')).not.toBeNull();
+  });
+
+  it('hosts the WebMCP Inspector in the end sidenav', async () => {
+    const fixture = create();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('mat-sidenav vg-webmcp-inspector')).not.toBeNull();
   });
 
   it('opens the inspector sidenav when the HUD asks for it', async () => {

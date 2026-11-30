@@ -10,9 +10,7 @@
     [opened]="inspectorOpen()"
     (closedStart)="inspectorOpen.set(false)"
   >
-    <aside class="inspector-slot" aria-label="WebMCP Inspector">
-      <span class="vg-eyebrow">WebMCP Inspector</span>
-    </aside>
+    <vg-webmcp-inspector />
   </mat-sidenav>
   <mat-sidenav-content>
     <router-outlet />

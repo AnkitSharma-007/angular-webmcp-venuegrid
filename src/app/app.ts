@@ -6,6 +6,7 @@ import { RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { ApprovalBar } from './shell/approval-bar/approval-bar';
 import { StudioHud } from './shell/studio-hud/studio-hud';
+import { WebMcpInspector } from './shell/webmcp-inspector/webmcp-inspector';
 
 /** Viewports at least this wide keep the inspector beside the page instead of over it. */
 const WIDE_VIEWPORT = '(min-width: 1440px)';
@@ -20,6 +21,7 @@ const WIDE_VIEWPORT = '(min-width: 1440px)';
     MatSidenavContent,
     RouterOutlet,
     StudioHud,
+    WebMcpInspector,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',

@@ -1,0 +1,114 @@
+<section class="inspector" aria-label="WebMCP Inspector">
+  <header class="head">
+    <div class="head-row">
+      <span class="vg-eyebrow">WebMCP Inspector</span>
+      <span class="count vg-mono" aria-live="polite">{{ countLabel() }}</span>
+    </div>
+    <p class="runtime">
+      <span
+        class="dot"
+        [class.is-native]="mode() === 'native'"
+        [class.is-polyfill]="mode() === 'polyfill'"
+        [class.is-unavailable]="mode() === 'unavailable'"
+        aria-hidden="true"
+      ></span>
+      <span class="runtime-label">{{ modeLabel() }}</span>
+    </p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Inspector sections">
+    @for (tab of tabs; track tab.id) {
+      <button
+        type="button"
+        class="tab"
+        role="tab"
+        [id]="'vg-inspector-tab-' + tab.id"
+        [class.is-active]="activeTab() === tab.id"
+        [attr.aria-selected]="activeTab() === tab.id"
+        [attr.aria-controls]="'vg-inspector-panel-' + tab.id"
+        (click)="selectTab(tab.id)"
+      >
+        {{ tab.label }}
+      </button>
+    }
+  </div>
+
+  @if (activeTab() === 'tools') {
+    <div
+      class="panel"
+      role="tabpanel"
+      id="vg-inspector-panel-tools"
+      aria-labelledby="vg-inspector-tab-tools"
+    >
+      @for (group of groups(); track group.scope) {
+        <section class="group" [attr.aria-label]="group.label + ' tools'">
+          <h3 class="group-head">
+            <span class="scope scope-pill" [attr.data-scope]="group.scope">{{ group.label }}</span>
+            <span class="group-hint">{{ scopeHint[group.scope] }}</span>
+          </h3>
+          <ul class="tools">
+            @for (row of group.rows; track row.tool.name) {
+              <li class="tool" [class.is-open]="row.isOpen">
+                <button
+                  type="button"
+                  class="tool-toggle"
+                  [attr.aria-expanded]="row.isOpen"
+                  [attr.aria-controls]="row.panelId"
+                  (click)="toggleTool(row.tool.name)"
+                >
+                  <mat-icon class="chevron" aria-hidden="true">chevron_right</mat-icon>
+                  <span class="tool-name vg-mono">{{ row.tool.name }}</span>
+                </button>
+                @if (row.tool.tags.length > 0) {
+                  <ul class="tags" aria-label="Tags">
+                    @for (tag of row.tool.tags; track tag) {
+                      <li class="chip vg-mono">{{ tag }}</li>
+                    }
+                  </ul>
+                }
+                @if (row.isOpen) {
+                  <div class="detail" [id]="row.panelId">
+                    @if (row.tool.description) {
+                      <p class="description">{{ row.tool.description }}</p>
+                    }
+                    @for (block of row.blocks; track block.key) {
+                      <div class="schema">
+                        <div class="schema-head">
+                          <span class="vg-eyebrow">{{ block.label }}</span>
+                          <button
+                            type="button"
+                            class="copy"
+                            [class.is-copied]="isCopied(block)"
+                            [attr.aria-label]="
+                              'Copy ' + block.label.toLowerCase() + ' of ' + row.tool.name
+                            "
+                            (click)="copySchema(block)"
+                          >
+                            @if (isCopied(block)) {
+                              Copied
+                            } @else if (copyFailed(block)) {
+                              Not available
+                            } @else {
+                              Copy
+                            }
+                          </button>
+                        </div>
+                        <pre
+                          class="json vg-mono"
+                        ><code>@for (token of block.tokens; track $index) {<span [class]="'tok-' + token.kind">{{ token.text }}</span>}</code></pre>
+                      </div>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      } @empty {
+        <p class="empty">{{ emptyToolsText }}</p>
+      }
+    </div>
+  }
+
+  <span class="visually-hidden" aria-live="polite">{{ copyAnnouncement() }}</span>
+</section>
