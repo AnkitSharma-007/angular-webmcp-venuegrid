@@ -46,25 +46,31 @@ export const MAX_TAP_ERRORS = 50;
 const installed = new WeakMap<object, RegistryTap>();
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return typeof value === 'object' && value !== null && typeof (value as { then?: unknown }).then === 'function';
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function'
+  );
 }
 
-function errorKind(error: unknown): string {
-  return typeof error === 'object' && error !== null && typeof (error as { name?: unknown }).name === 'string'
-    ? (error as { name: string }).name
-    : 'Error';
-}
-
-function errorMessage(error: unknown): string {
-  if (typeof error === 'object' && error !== null && typeof (error as { message?: unknown }).message === 'string') {
-    return (error as { message: string }).message;
-  }
-  return String(error);
+/**
+ * Name and message of anything that was thrown. It reads the fields instead of using `instanceof`,
+ * because a `DOMException` from another realm (or jsdom) is not an `Error`.
+ */
+export function describeError(error: unknown): { kind: string; message: string } {
+  const record =
+    typeof error === 'object' && error !== null
+      ? (error as { name?: unknown; message?: unknown })
+      : {};
+  return {
+    kind: typeof record.name === 'string' && record.name !== '' ? record.name : 'Error',
+    message: typeof record.message === 'string' ? record.message : String(error),
+  };
 }
 
 /** An aborted registration is a normal part of unregistering a tool, not a failure. */
 function isAbortError(error: unknown): boolean {
-  return errorKind(error) === 'AbortError';
+  return describeError(error).kind === 'AbortError';
 }
 
 interface TapCore {
@@ -95,9 +101,7 @@ function createCore(now: () => number): TapCore {
     entries,
     notify,
     record(toolName, error) {
-      errors = [...errors, { toolName, kind: errorKind(error), message: errorMessage(error), at: now() }].slice(
-        -MAX_TAP_ERRORS,
-      );
+      errors = [...errors, { toolName, ...describeError(error), at: now() }].slice(-MAX_TAP_ERRORS);
       notify();
     },
     expose: (mode, refresh) => ({
@@ -163,7 +167,12 @@ function interceptRegistration(ctx: ModelContextLike, core: TapCore, now: () => 
   };
 
   try {
-    Object.defineProperty(ctx, 'registerTool', { value: wrapper, configurable: true, writable: true, enumerable: true });
+    Object.defineProperty(ctx, 'registerTool', {
+      value: wrapper,
+      configurable: true,
+      writable: true,
+      enumerable: true,
+    });
   } catch {
     return false;
   }
@@ -171,7 +180,11 @@ function interceptRegistration(ctx: ModelContextLike, core: TapCore, now: () => 
 }
 
 /** Fallback for a context that cannot be wrapped: follow its `toolchange` event and read `getTools()`. */
-function followToolChanges(ctx: ModelContextLike, core: TapCore, now: () => number): () => Promise<void> {
+function followToolChanges(
+  ctx: ModelContextLike,
+  core: TapCore,
+  now: () => number,
+): () => Promise<void> {
   let latest = 0;
 
   const refresh = async (): Promise<void> => {
@@ -213,7 +226,10 @@ function followToolChanges(ctx: ModelContextLike, core: TapCore, now: () => numb
  * `bootstrapApplication`. Calling it again for the same context returns the existing tap.
  * `now` is the time source for `registeredAt` and error times.
  */
-export function installRegistryTap(ctx: ModelContextLike, now: () => number = Date.now): RegistryTap {
+export function installRegistryTap(
+  ctx: ModelContextLike,
+  now: () => number = Date.now,
+): RegistryTap {
   const existing = installed.get(ctx);
   if (existing) return existing;
 
