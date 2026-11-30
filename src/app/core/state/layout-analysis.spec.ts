@@ -73,14 +73,18 @@ describe('LayoutAnalysis on the seed scenario', () => {
 
   it('re-evaluates when tables move through the floor plan store', () => {
     const { analysis, floorPlan } = setup();
-    floorPlan.setTables(floorPlan.tables().map((t) => (t.id === 'table_5' ? { ...t, x: 15.2 } : t)));
+    floorPlan.setTables(
+      floorPlan.tables().map((t) => (t.id === 'table_5' ? { ...t, x: 15.2 } : t)),
+    );
     expect(analysis.issues().map((v) => v.code)).not.toContain('INSUFFICIENT_WALKWAY');
     expect(analysis.issueCount()).toBe(3);
   });
 
   it('becomes clear after the four canonical fixes', () => {
     const { analysis, floorPlan, roster } = setup();
-    floorPlan.setTables(floorPlan.tables().map((t) => (t.id === 'table_5' ? { ...t, x: 15.2 } : t)));
+    floorPlan.setTables(
+      floorPlan.tables().map((t) => (t.id === 'table_5' ? { ...t, x: 15.2 } : t)),
+    );
     seat(roster, 'att_08', 'table_6');
     seat(roster, 'att_09', 'table_5');
     seat(roster, 'att_15', 'table_3');

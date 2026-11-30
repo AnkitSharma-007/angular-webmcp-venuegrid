@@ -106,7 +106,9 @@ describe('installRegistryTap (intercept mode)', () => {
     const first = tool('seat_attendee');
     await context.registerTool(first);
 
-    await expect(context.registerTool(tool('seat_attendee'))).rejects.toMatchObject({ name: 'InvalidStateError' });
+    await expect(context.registerTool(tool('seat_attendee'))).rejects.toMatchObject({
+      name: 'InvalidStateError',
+    });
 
     expect(tap.snapshot()).toHaveLength(1);
     expect(tap.snapshot()[0].tool).toBe(first);
@@ -124,7 +126,9 @@ describe('installRegistryTap (intercept mode)', () => {
     const context = new FakeModelContext();
     const tap = installRegistryTap(context);
 
-    await expect(context.registerTool(tool('bad name'))).rejects.toMatchObject({ name: 'InvalidStateError' });
+    await expect(context.registerTool(tool('bad name'))).rejects.toMatchObject({
+      name: 'InvalidStateError',
+    });
 
     expect(tap.snapshot()).toEqual([]);
     expect(tap.errors).toHaveLength(1);
@@ -137,7 +141,9 @@ describe('installRegistryTap (intercept mode)', () => {
     const controller = new AbortController();
     controller.abort();
 
-    await expect(context.registerTool(tool('late'), { signal: controller.signal })).rejects.toMatchObject({
+    await expect(
+      context.registerTool(tool('late'), { signal: controller.signal }),
+    ).rejects.toMatchObject({
       name: 'AbortError',
     });
 
@@ -151,7 +157,9 @@ describe('installRegistryTap (intercept mode)', () => {
     const first = new AbortController();
     const second = new AbortController();
 
-    const firstRegistration = context.registerTool(tool('reposition_table'), { signal: first.signal });
+    const firstRegistration = context.registerTool(tool('reposition_table'), {
+      signal: first.signal,
+    });
     first.abort();
     expect(tap.snapshot()).toEqual([]);
 
@@ -275,7 +283,9 @@ describe('installRegistryTap (toolchange mode)', () => {
     expect(tap.mode).toBe('toolchange');
 
     const controller = new AbortController();
-    await context.registerTool(tool('inspect_venue_state', { title: 'Inspect' }), { signal: controller.signal });
+    await context.registerTool(tool('inspect_venue_state', { title: 'Inspect' }), {
+      signal: controller.signal,
+    });
     await tap.refresh();
 
     const [entry] = tap.snapshot();
@@ -315,7 +325,9 @@ describe('installRegistryTap (toolchange mode)', () => {
 
     clock = 200;
     await context.registerTool(tool('two'));
-    await vi.waitFor(() => expect(tap.snapshot().map((entry) => entry.name)).toEqual(['one', 'two']));
+    await vi.waitFor(() =>
+      expect(tap.snapshot().map((entry) => entry.name)).toEqual(['one', 'two']),
+    );
 
     expect(tap.snapshot().map((entry) => entry.registeredAt)).toEqual([100, 200]);
     expect(listener).toHaveBeenCalled();

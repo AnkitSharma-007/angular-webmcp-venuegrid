@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { FakeClock } from '../../../testing/fake-clock';
 import { provideVgTestingCore, TEST_NOW } from '../../../testing/testing-providers';
 import type { ApprovalDecision, PolicyTier } from '../domain/access-policy';
-import { AccessControlStore, APPROVAL_NOTE_MAX, type ApprovalRequestInput } from './access-control-store';
+import {
+  AccessControlStore,
+  APPROVAL_NOTE_MAX,
+  type ApprovalRequestInput,
+} from './access-control-store';
 import { CLOCK } from './clock';
 
 const MIN = 60_000;
@@ -83,7 +87,10 @@ describe('AccessControlStore approval gate', () => {
     store.decline(store.approvals()[0].id, 'x'.repeat(500));
     await flush();
     expect(plain.decision).toMatchObject({ reason: 'declined', note: '' });
-    expect(long.decision).toMatchObject({ reason: 'declined', note: 'x'.repeat(APPROVAL_NOTE_MAX) });
+    expect(long.decision).toMatchObject({
+      reason: 'declined',
+      note: 'x'.repeat(APPROVAL_NOTE_MAX),
+    });
   });
 
   it('resolves aborted at once for a signal that is already aborted, without queueing', async () => {
@@ -191,7 +198,11 @@ describe('AccessControlStore approval gate', () => {
     const { store } = setup();
     store.grant('full_supervised', null);
     const a = track(store.requestApproval(request()));
-    const b = track(store.requestApproval(request({ minTier: 'full_supervised', toolName: 'reset_venue_layout' })));
+    const b = track(
+      store.requestApproval(
+        request({ minTier: 'full_supervised', toolName: 'reset_venue_layout' }),
+      ),
+    );
     await flush();
     expect(store.approvals()).toHaveLength(2);
 
@@ -232,7 +243,11 @@ describe('AccessControlStore approval gate', () => {
 
     clock.advance(1_000);
     await flush();
-    expect(outcome.decision).toEqual({ approved: false, cancelled: false, reason: 'policy_revoked' });
+    expect(outcome.decision).toEqual({
+      approved: false,
+      cancelled: false,
+      reason: 'policy_revoked',
+    });
     expect(store.approvals()).toEqual([]);
   });
 

@@ -153,7 +153,9 @@ const CHECK_LAYOUT_RULES: VgToolSpec<z.infer<typeof CheckLayoutRulesInput>, Layo
   handler: ({ severity }) => {
     const analysis = inject(LayoutAnalysis);
     const wanted = severity ?? 'all';
-    const issues = analysis.issues().filter((violation) => wanted === 'all' || violation.severity === wanted);
+    const issues = analysis
+      .issues()
+      .filter((violation) => wanted === 'all' || violation.severity === wanted);
     return {
       // `isClear` and `summary` describe the whole layout, so asking for one severity can never
       // make a layout with other problems look clear. `issueCount` and `issues` follow the filter.
@@ -165,7 +167,10 @@ const CHECK_LAYOUT_RULES: VgToolSpec<z.infer<typeof CheckLayoutRulesInput>, Layo
   },
 };
 
-const SWITCH_STUDIO_VIEW: VgToolSpec<z.infer<typeof SwitchStudioViewInput>, z.infer<typeof SwitchStudioViewOutput>> = {
+const SWITCH_STUDIO_VIEW: VgToolSpec<
+  z.infer<typeof SwitchStudioViewInput>,
+  z.infer<typeof SwitchStudioViewOutput>
+> = {
   name: 'switch_studio_view',
   description:
     "Opens the studio, attendees or controls view of VenueGrid Studio and resolves once that view's tools are registered. Use it before calling a tool that belongs to another view; the result lists the tools now available.",
@@ -190,7 +195,9 @@ const SWITCH_STUDIO_VIEW: VgToolSpec<z.infer<typeof SwitchStudioViewInput>, z.in
 
     const arrived = await settled;
     // A blocked navigation leaves the user where they were; report that rather than the request.
-    const activeView = arrived ? view : (STUDIO_VIEWS.find((candidate) => candidate === currentViewOf(router)) ?? view);
+    const activeView = arrived
+      ? view
+      : (STUDIO_VIEWS.find((candidate) => candidate === currentViewOf(router)) ?? view);
     const registered = new Set(bridge.tools().map((tool) => tool.name));
     return {
       activeView,

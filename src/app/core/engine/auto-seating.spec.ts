@@ -61,19 +61,32 @@ describe('planAutoSeating', () => {
   it('is deterministic: two calls give deep-equal plans', () => {
     const input = {
       tables: [table('t1'), table('t2'), table('t3', { isVipZone: true })],
-      attendees: [person('a1'), person('a2', { isVip: true }), person('a3'), person('a4', { tableId: 't2' })],
+      attendees: [
+        person('a1'),
+        person('a2', { isVip: true }),
+        person('a3'),
+        person('a4', { tableId: 't2' }),
+      ],
       rules: [],
     };
     expect(planAutoSeating(input, GROUPING)).toEqual(planAutoSeating(input, GROUPING));
   });
 
   it('returns an empty plan for an empty queue', () => {
-    const input = { tables: [table('t1')], attendees: [person('a1', { tableId: 't1' })], rules: [] };
+    const input = {
+      tables: [table('t1')],
+      attendees: [person('a1', { tableId: 't1' })],
+      rules: [],
+    };
     expect(planAutoSeating(input, NO_GROUPING)).toEqual({ assignments: [], unplaceable: [] });
   });
 
   it('never moves seated attendees', () => {
-    const input = { tables: [table('t1'), table('t2')], attendees: [person('a1', { tableId: 't1' })], rules: [] };
+    const input = {
+      tables: [table('t1'), table('t2')],
+      attendees: [person('a1', { tableId: 't1' })],
+      rules: [],
+    };
     const plan = planAutoSeating(input, NO_GROUPING);
     expect(plan.assignments.map((a) => a.attendeeId)).not.toContain('a1');
   });
@@ -81,7 +94,12 @@ describe('planAutoSeating', () => {
   it('plans VIPs first, then by ascending id', () => {
     const input = {
       tables: [table('t1', { capacity: 6 })],
-      attendees: [person('a1'), person('a2', { isVip: true }), person('a0'), person('a3', { isVip: true })],
+      attendees: [
+        person('a1'),
+        person('a2', { isVip: true }),
+        person('a0'),
+        person('a3', { isVip: true }),
+      ],
       rules: [],
     };
     const plan = planAutoSeating(input, NO_GROUPING);
@@ -186,7 +204,11 @@ describe('planAutoSeating', () => {
 
     it('breaks score ties by open seats, then by table order', () => {
       const input = {
-        tables: [table('t1', { capacity: 3 }), table('t2', { capacity: 5 }), table('t3', { capacity: 5 })],
+        tables: [
+          table('t1', { capacity: 3 }),
+          table('t2', { capacity: 5 }),
+          table('t3', { capacity: 5 }),
+        ],
         attendees: [person('a1')],
         rules: [],
       };
@@ -274,7 +296,9 @@ describe('planAutoSeating', () => {
         ],
         rules: [rule('r1', 'seat_together', 'a1', 'p')],
       };
-      expect(planAutoSeating(input, GROUPING).assignments[0].rationale).toBe('Sits with pairing partner');
+      expect(planAutoSeating(input, GROUPING).assignments[0].rationale).toBe(
+        'Sits with pairing partner',
+      );
     });
 
     it('prefers the VIP zone reason over the dietary reason', () => {

@@ -35,18 +35,24 @@ describe('app routes', () => {
     ['studio', STUDIO_ROUTES, StudioPage],
     ['attendees', ATTENDEES_ROUTES, AttendeesPage],
     ['controls', CONTROLS_ROUTES, ControlsPage],
-  ])('%s has a single empty-path route that lazy-loads its page', async (_view, featureRoutes, page) => {
-    expect(featureRoutes).toHaveLength(1);
-    const [route] = featureRoutes;
-    expect(route.path).toBe('');
-    expect(typeof route.loadComponent).toBe('function');
-    expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(page);
-  });
+  ])(
+    '%s has a single empty-path route that lazy-loads its page',
+    async (_view, featureRoutes, page) => {
+      expect(featureRoutes).toHaveLength(1);
+      const [route] = featureRoutes;
+      expect(route.path).toBe('');
+      expect(typeof route.loadComponent).toBe('function');
+      expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(page);
+    },
+  );
 
   it.each([
     ['studio', STUDIO_ROUTES],
     ['attendees', ATTENDEES_ROUTES],
-  ])('%s is ready for route-scoped tools: { path: "", providers: [], loadComponent }', (_view, featureRoutes) => {
-    expect(featureRoutes[0].providers).toEqual([]);
-  });
+  ])(
+    '%s is ready for route-scoped tools: { path: "", providers: [], loadComponent }',
+    (_view, featureRoutes) => {
+      expect(featureRoutes[0].providers).toEqual([]);
+    },
+  );
 });

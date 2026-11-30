@@ -18,7 +18,8 @@ export interface AutoSeatingOptions {
   groupByDietary: boolean;
 }
 
-export const UNPLACEABLE_REASON = 'No unpinned table has an open seat that satisfies pairing rules.';
+export const UNPLACEABLE_REASON =
+  'No unpinned table has an open seat that satisfies pairing rules.';
 
 const SEAT_TOGETHER_BONUS = 100;
 const DIETARY_BONUS = 10;
@@ -36,7 +37,11 @@ interface Candidate {
 }
 
 /** Other members of every rule of `type` that names `attendeeId`. */
-function partnersOf(rules: readonly PairingRule[], type: PairingRule['type'], attendeeId: string): string[] {
+function partnersOf(
+  rules: readonly PairingRule[],
+  type: PairingRule['type'],
+  attendeeId: string,
+): string[] {
   return rules
     .filter((r) => r.type === type && r.attendeeIds.includes(attendeeId))
     .flatMap((r) => r.attendeeIds)
@@ -96,7 +101,9 @@ export function planAutoSeating(input: PlanningInput, options: AutoSeatingOption
         (!attendee.isVip && !c.table.isVipZone ? REGULAR_TABLE_BONUS : 0);
     }
 
-    const best = [...candidates].sort((a, b) => b.score - a.score || b.open - a.open || a.index - b.index)[0];
+    const best = [...candidates].sort(
+      (a, b) => b.score - a.score || b.open - a.open || a.index - b.index,
+    )[0];
     if (!best) {
       plan.unplaceable.push({ attendeeId: attendee.id, reason: UNPLACEABLE_REASON });
       continue;

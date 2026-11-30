@@ -158,7 +158,12 @@ const SEEDS: readonly CatalogSeed[] = [
     readOnly: false,
     consequential: false,
     view: 'attendees',
-    example: { type: 'seat_together', attendeeIdA: 'att_01', attendeeIdB: 'att_02', reason: 'Same team' },
+    example: {
+      type: 'seat_together',
+      attendeeIdA: 'att_01',
+      attendeeIdB: 'att_02',
+      reason: 'Same team',
+    },
   },
   {
     name: 'enroll_attendee',
@@ -186,10 +191,14 @@ const SEEDS: readonly CatalogSeed[] = [
  * required field is dropped and an unknown `injected` property is added. A tool with no required
  * fields and no example arguments gets `{ injected: true }`.
  */
-export function buildMalformedPayload(name: VgToolName, example: ToolArgs = findSeed(name).example): ToolArgs {
+export function buildMalformedPayload(
+  name: VgToolName,
+  example: ToolArgs = findSeed(name).example,
+): ToolArgs {
   const payload: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(example)) {
-    payload[key] = typeof value === 'number' ? 'twelve' : typeof value === 'boolean' ? 'yes' : value;
+    payload[key] =
+      typeof value === 'number' ? 'twelve' : typeof value === 'boolean' ? 'yes' : value;
   }
   const required = toToolJsonSchema(toolInputSchema(name), 'input')['required'];
   const [first] = Array.isArray(required) ? (required as string[]) : [];
@@ -217,7 +226,10 @@ export function catalogEntry(name: VgToolName): ToolCatalogEntry {
 }
 
 /** The WebMCP annotations of a tool, set exactly from the catalog's `readOnly` and `consequential` columns. */
-export function toolAnnotations(name: VgToolName): { readOnlyHint: boolean; consequentialHint: boolean } {
+export function toolAnnotations(name: VgToolName): {
+  readOnlyHint: boolean;
+  consequentialHint: boolean;
+} {
   const { readOnly, consequential } = catalogEntry(name);
   return { readOnlyHint: readOnly, consequentialHint: consequential };
 }

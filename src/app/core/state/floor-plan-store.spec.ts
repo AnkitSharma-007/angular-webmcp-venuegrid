@@ -158,7 +158,8 @@ describe('FloorPlanStore', () => {
 
     it('keeps only the latest 50 steps', () => {
       const { store } = setup();
-      for (let i = 1; i <= HISTORY_CAP + 5; i++) store.pushHistory(snap(store, null), meta(`step ${i}`));
+      for (let i = 1; i <= HISTORY_CAP + 5; i++)
+        store.pushHistory(snap(store, null), meta(`step ${i}`));
       expect(store.undoStack()).toHaveLength(HISTORY_CAP);
       expect(store.undoStack()[0].label).toBe('step 6');
       expect(store.undoStack().at(-1)?.label).toBe(`step ${HISTORY_CAP + 5}`);

@@ -43,7 +43,8 @@ const REAL_CONTEXT = probeRealPolyfill();
  * Vitest's jsdom environment `window` is a plain data property, so the real `executeTool` cannot run
  * here and the execution cases are skipped for the real polyfill only.
  */
-const REAL_EXECUTE_SUPPORTED = typeof Object.getOwnPropertyDescriptor(globalThis, 'window')?.get === 'function';
+const REAL_EXECUTE_SUPPORTED =
+  typeof Object.getOwnPropertyDescriptor(globalThis, 'window')?.get === 'function';
 
 function contractCases(getContext: () => ContractContext, canExecute: boolean): void {
   const controllers: AbortController[] = [];
@@ -54,15 +55,23 @@ function contractCases(getContext: () => ContractContext, canExecute: boolean): 
     }
   });
 
-  async function register(name: string, execute: FakeTool['execute'] = () => ({ ok: true })): Promise<AbortController> {
+  async function register(
+    name: string,
+    execute: FakeTool['execute'] = () => ({ ok: true }),
+  ): Promise<AbortController> {
     const controller = new AbortController();
     controllers.push(controller);
-    await getContext().registerTool({ name, description: `Contract tool ${name}`, execute }, { signal: controller.signal });
+    await getContext().registerTool(
+      { name, description: `Contract tool ${name}`, execute },
+      { signal: controller.signal },
+    );
     return controller;
   }
 
   async function contractNames(): Promise<string[]> {
-    return (await getContext().getTools()).map((tool) => tool.name).filter((name) => name.startsWith('contract_'));
+    return (await getContext().getTools())
+      .map((tool) => tool.name)
+      .filter((name) => name.startsWith('contract_'));
   }
 
   async function execute(name: string, input: Record<string, unknown> = {}): Promise<string> {
@@ -78,7 +87,9 @@ function contractCases(getContext: () => ContractContext, canExecute: boolean): 
     await register('contract_list_a');
 
     expect(await contractNames()).toEqual(['contract_list_a', 'contract_list_b']);
-    const metadata = (await getContext().getTools()).find((tool) => tool.name === 'contract_list_a');
+    const metadata = (await getContext().getTools()).find(
+      (tool) => tool.name === 'contract_list_a',
+    );
     expect(metadata).toBeDefined();
     expect('execute' in (metadata as object)).toBe(false);
   });
@@ -86,7 +97,9 @@ function contractCases(getContext: () => ContractContext, canExecute: boolean): 
   it('rejects a duplicate name with InvalidStateError', async () => {
     await register('contract_duplicate');
 
-    await expect(register('contract_duplicate')).rejects.toMatchObject({ name: 'InvalidStateError' });
+    await expect(register('contract_duplicate')).rejects.toMatchObject({
+      name: 'InvalidStateError',
+    });
     expect(await contractNames()).toEqual(['contract_duplicate']);
   });
 
@@ -115,18 +128,23 @@ function contractCases(getContext: () => ContractContext, canExecute: boolean): 
     expect((received as AbortSignal).aborted).toBe(false);
   });
 
-  it.skipIf(!canExecute)('delivers the parsed input and resolves the JSON string of the result', async () => {
-    await register('contract_echo', (input) => ({ echoed: input }));
+  it.skipIf(!canExecute)(
+    'delivers the parsed input and resolves the JSON string of the result',
+    async () => {
+      await register('contract_echo', (input) => ({ echoed: input }));
 
-    const text = await execute('contract_echo', { x: 1, nested: { y: 'two' } });
+      const text = await execute('contract_echo', { x: 1, nested: { y: 'two' } });
 
-    expect(JSON.parse(text)).toEqual({ echoed: { x: 1, nested: { y: 'two' } } });
-  });
+      expect(JSON.parse(text)).toEqual({ echoed: { x: 1, nested: { y: 'two' } } });
+    },
+  );
 
   it.skipIf(!canExecute)('rejects input that is not JSON serializable', async () => {
     await register('contract_json');
 
-    await expect(execute('contract_json', { big: 10n })).rejects.toMatchObject({ name: 'TypeError' });
+    await expect(execute('contract_json', { big: 10n })).rejects.toMatchObject({
+      name: 'TypeError',
+    });
   });
 }
 
@@ -145,7 +163,10 @@ describe.skipIf(!REAL_CONTEXT)('WebMCP contract: real @mcp-b/webmcp-polyfill', (
     Object.defineProperty(document, 'modelContext', { configurable: true, get: () => fake });
   });
 
-  contractCases(() => Reflect.get(Document.prototype, 'modelContext', document) as ContractContext, REAL_EXECUTE_SUPPORTED);
+  contractCases(
+    () => Reflect.get(Document.prototype, 'modelContext', document) as ContractContext,
+    REAL_EXECUTE_SUPPORTED,
+  );
 });
 
 describe('FakeModelContext specifics', () => {
@@ -158,10 +179,14 @@ describe('FakeModelContext specifics', () => {
   });
 
   it('rejects invalid names and empty descriptions with InvalidStateError', async () => {
-    await expect(context().registerTool({ name: 'bad name', description: 'x', execute: () => 1 })).rejects.toMatchObject({
+    await expect(
+      context().registerTool({ name: 'bad name', description: 'x', execute: () => 1 }),
+    ).rejects.toMatchObject({
       name: 'InvalidStateError',
     });
-    await expect(context().registerTool({ name: 'contract_empty', description: '', execute: () => 1 })).rejects.toMatchObject({
+    await expect(
+      context().registerTool({ name: 'contract_empty', description: '', execute: () => 1 }),
+    ).rejects.toMatchObject({
       name: 'InvalidStateError',
     });
     expect(context().names()).toEqual([]);
@@ -169,7 +194,12 @@ describe('FakeModelContext specifics', () => {
 
   it('keeps the full tool object, including outputSchema', async () => {
     const outputSchema = { type: 'object' };
-    await context().registerTool({ name: 'contract_full', description: 'd', outputSchema, execute: () => 1 });
+    await context().registerTool({
+      name: 'contract_full',
+      description: 'd',
+      outputSchema,
+      execute: () => 1,
+    });
 
     expect(context().tool('contract_full')?.outputSchema).toBe(outputSchema);
   });
@@ -179,7 +209,10 @@ describe('FakeModelContext specifics', () => {
     context().addEventListener('toolchange', listener);
     const controller = new AbortController();
 
-    await context().registerTool({ name: 'contract_event', description: 'd', execute: () => 1 }, { signal: controller.signal });
+    await context().registerTool(
+      { name: 'contract_event', description: 'd', execute: () => 1 },
+      { signal: controller.signal },
+    );
     expect(listener).toHaveBeenCalledTimes(1);
 
     controller.abort();
@@ -192,7 +225,10 @@ describe('FakeModelContext specifics', () => {
     controller.abort();
 
     await expect(
-      context().registerTool({ name: 'contract_late', description: 'd', execute: () => 1 }, { signal: controller.signal }),
+      context().registerTool(
+        { name: 'contract_late', description: 'd', execute: () => 1 },
+        { signal: controller.signal },
+      ),
     ).rejects.toMatchObject({ name: 'AbortError' });
     expect(context().names()).toEqual([]);
   });

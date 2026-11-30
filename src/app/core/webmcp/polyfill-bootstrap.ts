@@ -7,7 +7,11 @@ interface ContextHost {
 }
 
 function isModelContext(value: unknown): value is ModelContextLike {
-  return typeof value === 'object' && value !== null && typeof (value as { registerTool?: unknown }).registerTool === 'function';
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { registerTool?: unknown }).registerTool === 'function'
+  );
 }
 
 function findContext(doc: Document, nav: Navigator): ModelContextLike | null {

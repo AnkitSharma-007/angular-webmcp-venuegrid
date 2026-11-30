@@ -1,12 +1,7 @@
 import { Service, inject } from '@angular/core';
 import type { Actor } from '../domain/access-policy';
 import { fullName, type Attendee } from '../domain/attendee';
-import {
-  MAX_TABLES,
-  type QuickFix,
-  type TableNode,
-  type TableShape,
-} from '../domain/venue';
+import { MAX_TABLES, type QuickFix, type TableNode, type TableShape } from '../domain/venue';
 import type { SeatingAssignment } from '../engine/auto-seating';
 import { fmtM, round2 } from '../engine/geometry';
 import { ActivityLog } from './activity-log';
@@ -16,11 +11,7 @@ import { FloorPlanStore, type LayoutSnapshot } from './floor-plan-store';
 import { createSeedScenario, SEED_SCENARIO_NAME } from './seed-scenario';
 
 export type CommandErrorCode =
-  | 'UNKNOWN_TABLE'
-  | 'UNKNOWN_ATTENDEE'
-  | 'TABLE_LIMIT'
-  | 'NOTHING_TO_UNDO'
-  | 'NOTHING_TO_REDO';
+  'UNKNOWN_TABLE' | 'UNKNOWN_ATTENDEE' | 'TABLE_LIMIT' | 'NOTHING_TO_UNDO' | 'NOTHING_TO_REDO';
 
 export interface CommandFailure {
   ok: false;
@@ -30,8 +21,7 @@ export interface CommandFailure {
 
 /** `changed: false` means the request was already true: nothing moved, no history step, no log entry. */
 export type CommandResult<T extends object = object> =
-  | ({ ok: true; changed: boolean } & T)
-  | CommandFailure;
+  ({ ok: true; changed: boolean } & T) | CommandFailure;
 
 export interface NewTableInput {
   /** Defaults to `T{n}`. */
@@ -47,7 +37,10 @@ export interface NewTableInput {
 
 /** Fields `updateTable` may change. Position has `moveTable`, the lock has `setTablePinned`. */
 export type TablePatch = Partial<
-  Pick<TableNode, 'label' | 'shape' | 'x' | 'y' | 'widthMeters' | 'heightMeters' | 'capacity' | 'isVipZone'>
+  Pick<
+    TableNode,
+    'label' | 'shape' | 'x' | 'y' | 'widthMeters' | 'heightMeters' | 'capacity' | 'isVipZone'
+  >
 >;
 
 /** `T5 · Partner Showcase` → `T5`. */
@@ -55,7 +48,11 @@ const shortLabel = (table: Pick<TableNode, 'label'>): string => table.label.spli
 
 const plural = (n: number, word: string): string => `${n} ${n === 1 ? word : `${word}s`}`;
 
-const failure = (code: CommandErrorCode, message: string): CommandFailure => ({ ok: false, code, message });
+const failure = (code: CommandErrorCode, message: string): CommandFailure => ({
+  ok: false,
+  code,
+  message,
+});
 
 const POSITION_TEXT = (x: number, y: number): string => `${fmtM(x)}, ${fmtM(y)}`;
 
@@ -74,15 +71,25 @@ export class StudioCommands {
   // Tables ------------------------------------------------------------------------------------
 
   /** Moves a table. It does not check pins: the canvas and the tools each enforce them once. */
-  moveTable(tableId: string, x: number, y: number, by: Actor = 'human'): CommandResult<{ table: TableNode }> {
+  moveTable(
+    tableId: string,
+    x: number,
+    y: number,
+    by: Actor = 'human',
+  ): CommandResult<{ table: TableNode }> {
     const table = this.floorPlan.tableById().get(tableId);
     if (!table) return this.unknownTable(tableId);
     const next = { ...table, x: round2(x), y: round2(y) };
     if (next.x === table.x && next.y === table.y) return { ok: true, changed: false, table };
 
-    this.commit(by, `Moved ${shortLabel(table)} to ${POSITION_TEXT(next.x, next.y)}`, () => {
-      this.replaceTable(next);
-    }, `Was at ${POSITION_TEXT(table.x, table.y)}`);
+    this.commit(
+      by,
+      `Moved ${shortLabel(table)} to ${POSITION_TEXT(next.x, next.y)}`,
+      () => {
+        this.replaceTable(next);
+      },
+      `Was at ${POSITION_TEXT(table.x, table.y)}`,
+    );
     return { ok: true, changed: true, table: next };
   }
 
@@ -110,13 +117,20 @@ export class StudioCommands {
     return { ok: true, changed: true, table };
   }
 
-  updateTable(tableId: string, patch: TablePatch, by: Actor = 'human'): CommandResult<{ table: TableNode }> {
+  updateTable(
+    tableId: string,
+    patch: TablePatch,
+    by: Actor = 'human',
+  ): CommandResult<{ table: TableNode }> {
     const table = this.floorPlan.tableById().get(tableId);
     if (!table) return this.unknownTable(tableId);
 
     const next: TableNode = { ...table, ...patch };
-    for (const key of ['x', 'y', 'widthMeters', 'heightMeters'] as const) next[key] = round2(next[key]);
-    const changedFields = (Object.keys(patch) as Array<keyof TablePatch>).filter((key) => next[key] !== table[key]);
+    for (const key of ['x', 'y', 'widthMeters', 'heightMeters'] as const)
+      next[key] = round2(next[key]);
+    const changedFields = (Object.keys(patch) as Array<keyof TablePatch>).filter(
+      (key) => next[key] !== table[key],
+    );
     if (changedFields.length === 0) return { ok: true, changed: false, table };
 
     this.commit(by, `Edited ${shortLabel(table)}: ${changedFields.join(', ')}`, () => {
@@ -126,13 +140,17 @@ export class StudioCommands {
   }
 
   /** Removes a table and unseats its guests in the same step, so one undo brings both back. */
-  removeTable(tableId: string, by: Actor = 'human'): CommandResult<{ table: TableNode; unseatedCount: number }> {
+  removeTable(
+    tableId: string,
+    by: Actor = 'human',
+  ): CommandResult<{ table: TableNode; unseatedCount: number }> {
     const table = this.floorPlan.tableById().get(tableId);
     if (!table) return this.unknownTable(tableId);
     const guests = this.roster.occupancy().get(tableId)?.length ?? 0;
-    const label = guests > 0
-      ? `Removed ${table.label} (${plural(guests, 'guest')} unseated)`
-      : `Removed ${table.label}`;
+    const label =
+      guests > 0
+        ? `Removed ${table.label} (${plural(guests, 'guest')} unseated)`
+        : `Removed ${table.label}`;
 
     this.commit(by, label, () => {
       this.floorPlan.setTables(this.floorPlan.tables().filter((t) => t.id !== tableId));
@@ -141,7 +159,11 @@ export class StudioCommands {
     return { ok: true, changed: true, table, unseatedCount: guests };
   }
 
-  setTablePinned(tableId: string, pinned: boolean, by: Actor = 'human'): CommandResult<{ table: TableNode }> {
+  setTablePinned(
+    tableId: string,
+    pinned: boolean,
+    by: Actor = 'human',
+  ): CommandResult<{ table: TableNode }> {
     const table = this.floorPlan.tableById().get(tableId);
     if (!table) return this.unknownTable(tableId);
     if (table.pinned === pinned) return { ok: true, changed: false, table };
@@ -157,14 +179,20 @@ export class StudioCommands {
    * Removes every unpinned table except those that host a pinned guest, and unseats the guests of
    * the removed tables, all as one step.
    */
-  clearUnpinnedTables(by: Actor = 'human'): CommandResult<{ removedTableIds: string[]; keptTableIds: string[] }> {
+  clearUnpinnedTables(
+    by: Actor = 'human',
+  ): CommandResult<{ removedTableIds: string[]; keptTableIds: string[] }> {
     const tables = this.floorPlan.tables();
     const hostsPinnedGuest = new Set(
-      this.roster.attendees().filter((a) => a.pinned && a.tableId !== null).map((a) => a.tableId),
+      this.roster
+        .attendees()
+        .filter((a) => a.pinned && a.tableId !== null)
+        .map((a) => a.tableId),
     );
     const removed = tables.filter((t) => !t.pinned && !hostsPinnedGuest.has(t.id));
     const keptTableIds = tables.filter((t) => !removed.includes(t)).map((t) => t.id);
-    if (removed.length === 0) return { ok: true, changed: false, removedTableIds: [], keptTableIds };
+    if (removed.length === 0)
+      return { ok: true, changed: false, removedTableIds: [], keptTableIds };
 
     const removedIds = new Set(removed.map((t) => t.id));
     this.commit(
@@ -206,7 +234,9 @@ export class StudioCommands {
 
     const next = { ...attendee, tableId: toTableId };
     this.commit(by, label, () => {
-      this.roster.setAttendees(this.roster.attendees().map((a) => (a.id === attendeeId ? next : a)));
+      this.roster.setAttendees(
+        this.roster.attendees().map((a) => (a.id === attendeeId ? next : a)),
+      );
     });
     return { ok: true, changed: true, attendee: next, fromTableId, toTableId };
   }
@@ -256,11 +286,18 @@ export class StudioCommands {
         return `${fullName(attendee)} → ${shortLabel(table)}: ${a.rationale}`;
       })
       .join('\n');
-    this.commit(by, `Applied seating plan: seated ${plural(valid.length, 'guest')}`, () => {
-      this.roster.setAttendees(
-        this.roster.attendees().map((a) => (tableOf.has(a.id) ? { ...a, tableId: tableOf.get(a.id) ?? null } : a)),
-      );
-    }, detail);
+    this.commit(
+      by,
+      `Applied seating plan: seated ${plural(valid.length, 'guest')}`,
+      () => {
+        this.roster.setAttendees(
+          this.roster
+            .attendees()
+            .map((a) => (tableOf.has(a.id) ? { ...a, tableId: tableOf.get(a.id) ?? null } : a)),
+        );
+      },
+      detail,
+    );
     return { ok: true, changed: true, appliedCount: valid.length, skippedCount };
   }
 
@@ -281,7 +318,11 @@ export class StudioCommands {
     this.roster.setAttendees(seed.attendees);
     this.roster.setRules(seed.rules);
     this.floorPlan.clearHistory();
-    this.log.append({ actor: by, label: `Restored the ${SEED_SCENARIO_NAME} scenario`, undoable: false });
+    this.log.append({
+      actor: by,
+      label: `Restored the ${SEED_SCENARIO_NAME} scenario`,
+      undoable: false,
+    });
     return { ok: true, changed: true };
   }
 
@@ -329,7 +370,9 @@ export class StudioCommands {
   private restore(snapshot: LayoutSnapshot): void {
     this.floorPlan.setTables(snapshot.tables);
     this.roster.setAttendees(
-      this.roster.attendees().map((a) => (a.id in snapshot.seating ? { ...a, tableId: snapshot.seating[a.id] } : a)),
+      this.roster
+        .attendees()
+        .map((a) => (a.id in snapshot.seating ? { ...a, tableId: snapshot.seating[a.id] } : a)),
     );
   }
 
@@ -347,11 +390,16 @@ export class StudioCommands {
 
   /** The table, or a stand-in carrying only the id when it no longer exists. */
   private tableOrId(tableId: string | null): Pick<TableNode, 'label'> {
-    return { label: (tableId && this.floorPlan.tableById().get(tableId)?.label) || tableId || 'no table' };
+    return {
+      label: (tableId && this.floorPlan.tableById().get(tableId)?.label) || tableId || 'no table',
+    };
   }
 
   private nextTableNumber(tables: readonly TableNode[]): number {
-    const numbers = tables.map((t) => /^table_(\d+)$/.exec(t.id)?.[1]).filter((n) => n !== undefined).map(Number);
+    const numbers = tables
+      .map((t) => /^table_(\d+)$/.exec(t.id)?.[1])
+      .filter((n) => n !== undefined)
+      .map(Number);
     return (numbers.length > 0 ? Math.max(...numbers) : tables.length) + 1;
   }
 

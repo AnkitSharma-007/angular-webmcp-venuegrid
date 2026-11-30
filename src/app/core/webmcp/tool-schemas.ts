@@ -18,8 +18,10 @@ export const MAX_FIELD_ERRORS = 8;
 export const MAX_REJECTION_MESSAGE = 300;
 export const MAX_RETRY_HINT = 160;
 
-const id = (what: string, source: 'inspect_venue_state' | 'query_attendees' = 'inspect_venue_state') =>
-  z.string().min(1).max(40).describe(`${what} id, e.g. from ${source}.`);
+const id = (
+  what: string,
+  source: 'inspect_venue_state' | 'query_attendees' = 'inspect_venue_state',
+) => z.string().min(1).max(40).describe(`${what} id, e.g. from ${source}.`);
 
 const meters = (axis: 'x' | 'y') =>
   z
@@ -38,7 +40,10 @@ const seatCount = z.number().int().min(CAPACITY.min).max(CAPACITY.max);
 export const InspectVenueStateInput = z.strictObject({});
 
 export const CheckLayoutRulesInput = z.strictObject({
-  severity: z.enum(['all', 'error', 'warning']).optional().describe('Filter issues by severity. Defaults to all.'),
+  severity: z
+    .enum(['all', 'error', 'warning'])
+    .optional()
+    .describe('Filter issues by severity. Defaults to all.'),
 });
 
 export const SwitchStudioViewInput = z.strictObject({
@@ -54,7 +59,9 @@ export const RepositionTableInput = z.strictObject({
 export const AddFloorTableInput = z
   .strictObject({
     label: tableLabel.describe('Short table label shown on the floor, e.g. T9.'),
-    shape: z.enum(['round', 'rectangular']).describe('Table shape. Round tables use equal widthMeters and heightMeters.'),
+    shape: z
+      .enum(['round', 'rectangular'])
+      .describe('Table shape. Round tables use equal widthMeters and heightMeters.'),
     x: meters('x'),
     y: meters('y'),
     widthMeters: z
@@ -92,7 +99,9 @@ export const ProposeAutoSeatingInput = z.strictObject({
 export const ResetVenueLayoutInput = z.strictObject({
   mode: z
     .enum(['restore_seed_scenario', 'clear_unpinned_tables'])
-    .describe('restore_seed_scenario resets to the Summit Gala 2026 seed; clear_unpinned_tables removes every unpinned table.'),
+    .describe(
+      'restore_seed_scenario resets to the Summit Gala 2026 seed; clear_unpinned_tables removes every unpinned table.',
+    ),
 });
 
 export const EditFocusedTableInput = z
@@ -103,17 +112,31 @@ export const EditFocusedTableInput = z
     remove: z.boolean().optional().describe('True to remove the table after organizer approval.'),
   })
   .superRefine((value, ctx) => {
-    const edits = (['label', 'capacity', 'isVipZone'] as const).filter((key) => value[key] !== undefined);
+    const edits = (['label', 'capacity', 'isVipZone'] as const).filter(
+      (key) => value[key] !== undefined,
+    );
     if (edits.length === 0 && value.remove !== true) {
-      ctx.addIssue({ code: 'custom', path: [], message: 'Provide label, capacity, isVipZone, or remove: true.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: [],
+        message: 'Provide label, capacity, isVipZone, or remove: true.',
+      });
     }
     if (value.remove === true && edits.length > 0) {
-      ctx.addIssue({ code: 'custom', path: ['remove'], message: 'remove cannot be combined with other edits.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['remove'],
+        message: 'remove cannot be combined with other edits.',
+      });
     }
   });
 
 export const QueryAttendeesInput = z.strictObject({
-  search: z.string().max(60).optional().describe('Case-insensitive text matched against name, company and role.'),
+  search: z
+    .string()
+    .max(60)
+    .optional()
+    .describe('Case-insensitive text matched against name, company and role.'),
   onlyUnassigned: z.boolean().optional().describe('True to return only attendees without a table.'),
   onlyVip: z.boolean().optional().describe('True to return only VIP attendees.'),
 });
@@ -124,14 +147,25 @@ export const DefinePairingRuleInput = (knownIds: () => ReadonlySet<string>) =>
     .strictObject({
       type: z
         .enum(['seat_together', 'keep_apart'])
-        .describe('seat_together keeps both at one table; keep_apart seats them at different tables.'),
+        .describe(
+          'seat_together keeps both at one table; keep_apart seats them at different tables.',
+        ),
       attendeeIdA: id('First attendee', 'query_attendees'),
       attendeeIdB: id('Second attendee', 'query_attendees'),
-      reason: z.string().trim().min(3).max(80).describe('Short reason shown to the organizer, 3 to 80 characters.'),
+      reason: z
+        .string()
+        .trim()
+        .min(3)
+        .max(80)
+        .describe('Short reason shown to the organizer, 3 to 80 characters.'),
     })
     .superRefine((value, ctx) => {
       if (value.attendeeIdA === value.attendeeIdB) {
-        ctx.addIssue({ code: 'custom', path: ['attendeeIdB'], message: 'attendeeIdB must differ from attendeeIdA.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['attendeeIdB'],
+          message: 'attendeeIdB must differ from attendeeIdA.',
+        });
       }
       for (const key of ['attendeeIdA', 'attendeeIdB'] as const) {
         if (!knownIds().has(value[key])) {
@@ -407,7 +441,10 @@ function schemaNodeAt(root: JsonObject, path: readonly PathSegment[]): JsonObjec
   let node: unknown = root;
   for (const segment of path) {
     if (!isJsonObject(node)) return undefined;
-    node = typeof segment === 'number' ? node['items'] : (node['properties'] as JsonObject | undefined)?.[String(segment)];
+    node =
+      typeof segment === 'number'
+        ? node['items']
+        : (node['properties'] as JsonObject | undefined)?.[String(segment)];
   }
   return isJsonObject(node) ? node : undefined;
 }
@@ -452,7 +489,8 @@ function formatIssue(
       const { min, max } = boundsAt(jsonSchema, issue.path);
       const low = min ?? (issue.code === 'too_small' ? Number(issue.minimum) : undefined);
       const high = max ?? (issue.code === 'too_big' ? Number(issue.maximum) : undefined);
-      if (low !== undefined && high !== undefined) return [`${prefix}: must be between ${low} and ${high}.`];
+      if (low !== undefined && high !== undefined)
+        return [`${prefix}: must be between ${low} and ${high}.`];
       if (low !== undefined) return [`${prefix}: must be at least ${low}.`];
       return [`${prefix}: must be at most ${high}.`];
     }
@@ -472,7 +510,9 @@ export function formatZodIssues(
   toolName: string,
 ): FormattedIssues {
   const jsonSchema = toToolJsonSchema(schema, 'input');
-  const allowed = Object.keys(isJsonObject(jsonSchema['properties']) ? jsonSchema['properties'] : {});
+  const allowed = Object.keys(
+    isJsonObject(jsonSchema['properties']) ? jsonSchema['properties'] : {},
+  );
   const all = error.issues.flatMap((issue) => formatIssue(issue, input, jsonSchema, allowed));
   const count = all.length;
   return {

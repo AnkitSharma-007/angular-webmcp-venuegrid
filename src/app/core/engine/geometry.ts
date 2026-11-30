@@ -4,10 +4,10 @@ import type { FixtureNode, Point2D, TableNode, VenueDimensions } from '../domain
 export const EPS = 1e-6;
 
 /** Round to 0.01 m. The 1e-9 nudge keeps values like 1.005 from rounding the wrong way. */
-export const round2 = (v: number): number =>
-  Math.round((v + Math.sign(v) * 1e-9) * 100) / 100 + 0; // `+ 0` turns -0 into 0
+export const round2 = (v: number): number => Math.round((v + Math.sign(v) * 1e-9) * 100) / 100 + 0; // `+ 0` turns -0 into 0
 export const snapTo = (v: number, step: number): number => round2(Math.round(v / step) * step);
-export const ceilTo = (v: number, step: number): number => round2(Math.ceil((v - EPS) / step) * step);
+export const ceilTo = (v: number, step: number): number =>
+  round2(Math.ceil((v - EPS) / step) * step);
 export const floorTo = (v: number, step: number): number =>
   round2(Math.floor((v + EPS) / step) * step);
 export const fmtM = (v: number): string => `${v.toFixed(2)}m`;
@@ -257,8 +257,7 @@ export function suggestSeparation(
     for (let k = 1; k <= SEARCH_MAX_STEPS; k++) {
       const value = round2(start + sign * k * SEARCH_STEP);
       if (value < lo - EPS || value > hi + EPS) break;
-      const moved: Shape =
-        axis === 'x' ? { ...mover, cx: value } : { ...mover, cy: value };
+      const moved: Shape = axis === 'x' ? { ...mover, cx: value } : { ...mover, cy: value };
       if (signedGap(moved, other) >= required - EPS) {
         return { axis, op: sign > 0 ? '>=' : '<=', value };
       }

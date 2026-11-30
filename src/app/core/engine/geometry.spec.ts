@@ -47,8 +47,22 @@ const table = (over: Partial<TableNode>): TableNode => ({
   ...over,
 });
 
-const T4 = table({ id: 'table_4', shape: 'rectangular', x: 11.5, y: 7.8, widthMeters: 3, heightMeters: 1.6 });
-const T5 = table({ id: 'table_5', shape: 'round', x: 14.65, y: 7.8, widthMeters: 2, heightMeters: 2 });
+const T4 = table({
+  id: 'table_4',
+  shape: 'rectangular',
+  x: 11.5,
+  y: 7.8,
+  widthMeters: 3,
+  heightMeters: 1.6,
+});
+const T5 = table({
+  id: 'table_5',
+  shape: 'round',
+  x: 14.65,
+  y: 7.8,
+  widthMeters: 2,
+  heightMeters: 2,
+});
 
 describe('numeric helpers', () => {
   it('round2 rounds to 0.01 and never yields -0', () => {
@@ -86,9 +100,13 @@ describe('shapes', () => {
   });
 
   it('builds rects for fixtures', () => {
-    expect(
-      fixtureShape({ x: 10, y: 1.1, widthMeters: 9, heightMeters: 1.8 }),
-    ).toEqual({ kind: 'rect', cx: 10, cy: 1.1, hw: 4.5, hh: 0.9 });
+    expect(fixtureShape({ x: 10, y: 1.1, widthMeters: 9, heightMeters: 1.8 })).toEqual({
+      kind: 'rect',
+      cx: 10,
+      cy: 1.1,
+      hw: 4.5,
+      hh: 0.9,
+    });
   });
 
   it('computes bounds', () => {

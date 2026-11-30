@@ -1,5 +1,10 @@
 import { Service, computed, inject } from '@angular/core';
-import { evaluateLayoutRules, occupancyMap, openSeats, summarizeIssues } from '../engine/layout-rules';
+import {
+  evaluateLayoutRules,
+  occupancyMap,
+  openSeats,
+  summarizeIssues,
+} from '../engine/layout-rules';
 import type { RuleViolation } from '../domain/venue';
 import { AttendeeStore } from './attendee-store';
 import { FloorPlanStore } from './floor-plan-store';

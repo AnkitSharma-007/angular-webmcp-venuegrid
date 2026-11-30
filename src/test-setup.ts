@@ -78,7 +78,11 @@ afterEach(() => {
   const calls = spy.mock.calls;
   spy.mockRestore();
   if (calls.length > 0) {
-    const first = calls[0].map((part) => (part instanceof Error ? part.message : String(part))).join(' ');
-    throw new Error(`console.error was called ${calls.length} time(s) during the test. First call: ${first}`);
+    const first = calls[0]
+      .map((part) => (part instanceof Error ? part.message : String(part)))
+      .join(' ');
+    throw new Error(
+      `console.error was called ${calls.length} time(s) during the test. First call: ${first}`,
+    );
   }
 });

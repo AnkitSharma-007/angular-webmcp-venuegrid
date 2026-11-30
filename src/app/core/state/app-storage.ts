@@ -121,7 +121,9 @@ export class AppStorage {
     }
     const result = schema.safeParse(parsed);
     if (!result.success) {
-      console.warn(`[VenueGrid] Ignoring stored value for "${key}" that no longer matches its schema; using the default.`);
+      console.warn(
+        `[VenueGrid] Ignoring stored value for "${key}" that no longer matches its schema; using the default.`,
+      );
       return fallback;
     }
     return result.data;

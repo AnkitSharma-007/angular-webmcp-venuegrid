@@ -45,7 +45,8 @@ const EXPECTED_ISSUES = [
     entityIds: ['table_3', 'table_4', 'att_14', 'att_15'],
     message:
       'Seat-together conflict: Elena Vance (att_14) at "table_3" and Marcus Chen (att_15) at "table_4" must share a table ("Co-authors").',
-    suggestedFix: 'Move unpinned att_15 to table_3 (3 open seats) or att_14 to table_4 (3 open seats).',
+    suggestedFix:
+      'Move unpinned att_15 to table_3 (3 open seats) or att_14 to table_4 (3 open seats).',
   },
 ] as const;
 
@@ -91,7 +92,9 @@ function resolveByHand(scenario: SeedScenario): void {
 }
 
 const planPairs = (scenario: SeedScenario, groupByDietary: boolean): string[] =>
-  planAutoSeating(scenario, { groupByDietary }).assignments.map((a) => `${a.attendeeId}->${a.tableId}`);
+  planAutoSeating(scenario, { groupByDietary }).assignments.map(
+    (a) => `${a.attendeeId}->${a.tableId}`,
+  );
 
 describe('Summit Gala 2026 seed scenario', () => {
   it('has the expected name', () => {
@@ -104,7 +107,11 @@ describe('Summit Gala 2026 seed scenario', () => {
     expect(s.tables).toHaveLength(6);
     expect(s.attendees).toHaveLength(24);
     expect(s.attendees.filter((a) => a.tableId !== null)).toHaveLength(21);
-    expect(s.attendees.filter((a) => a.tableId === null).map((a) => a.id)).toEqual(['att_22', 'att_23', 'att_24']);
+    expect(s.attendees.filter((a) => a.tableId === null).map((a) => a.id)).toEqual([
+      'att_22',
+      'att_23',
+      'att_24',
+    ]);
     expect(s.rules).toHaveLength(3);
 
     const atT1 = s.attendees.filter((a) => a.tableId === 'table_1');
@@ -120,7 +127,9 @@ describe('Summit Gala 2026 seed scenario', () => {
   it('2. evaluateLayoutRules gives exactly the four R5.6 issues, with the R5.9 quick fixes', () => {
     const issues = evaluateLayoutRules(seed());
     expect(issues).toHaveLength(4);
-    expect(issues).toEqual(EXPECTED_ISSUES.map((e, i) => ({ ...e, quickFix: EXPECTED_QUICK_FIXES[i] })));
+    expect(issues).toEqual(
+      EXPECTED_ISSUES.map((e, i) => ({ ...e, quickFix: EXPECTED_QUICK_FIXES[i] })),
+    );
     for (const code of [
       'OUT_OF_BOUNDS',
       'TABLE_OVERLAP',
@@ -150,7 +159,8 @@ describe('Summit Gala 2026 seed scenario', () => {
         const gap = signedGap(tableShape(t), fixtureShape(f));
         const limit = f.kind === 'entrance' ? s.venue.entranceClearanceMeters : 0;
         expect(gap, `${t.id}-${f.id}`).toBeGreaterThanOrEqual(limit);
-        if (f.kind !== 'entrance') expect(gap, `${t.id}-${f.id}`).toBeGreaterThanOrEqual(1.3 - 1e-6);
+        if (f.kind !== 'entrance')
+          expect(gap, `${t.id}-${f.id}`).toBeGreaterThanOrEqual(1.3 - 1e-6);
       }
     }
   });
@@ -183,8 +193,16 @@ describe('Summit Gala 2026 seed scenario', () => {
 
     const resolved = seed();
     resolveByHand(resolved);
-    expect(planPairs(resolved, false)).toEqual(['att_22->table_2', 'att_23->table_4', 'att_24->table_4']);
-    expect(planPairs(resolved, true)).toEqual(['att_22->table_2', 'att_23->table_5', 'att_24->table_4']);
+    expect(planPairs(resolved, false)).toEqual([
+      'att_22->table_2',
+      'att_23->table_4',
+      'att_24->table_4',
+    ]);
+    expect(planPairs(resolved, true)).toEqual([
+      'att_22->table_2',
+      'att_23->table_5',
+      'att_24->table_4',
+    ]);
   });
 
   it('6. follows the R5.8 resolution path to zero issues and a fully seated room', () => {

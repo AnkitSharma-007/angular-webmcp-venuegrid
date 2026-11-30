@@ -35,7 +35,8 @@ export class FakeClock implements Clock {
     for (;;) {
       let due: FakeTimer | undefined;
       for (const timer of this.timers) {
-        if (timer.active && timer.nextAt <= target && (!due || timer.nextAt < due.nextAt)) due = timer;
+        if (timer.active && timer.nextAt <= target && (!due || timer.nextAt < due.nextAt))
+          due = timer;
       }
       if (!due) break;
       this.current = due.nextAt;

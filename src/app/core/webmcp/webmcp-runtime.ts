@@ -42,7 +42,11 @@ export interface ExecuteOptionsLike {
 export interface ModelContextLike {
   registerTool(tool: ToolLike, options?: RegisterOptionsLike): unknown;
   getTools(): Promise<readonly ToolLike[]> | readonly ToolLike[];
-  executeTool?(target: unknown, input?: Record<string, unknown>, options?: ExecuteOptionsLike): Promise<unknown>;
+  executeTool?(
+    target: unknown,
+    input?: Record<string, unknown>,
+    options?: ExecuteOptionsLike,
+  ): Promise<unknown>;
   addEventListener(type: string, listener: () => void): void;
   /** Chrome 160+: keeps an agent waiting until the promise settles. */
   waitForToolsUntil?(settled: Promise<unknown>): void;

@@ -28,7 +28,11 @@ interface PendingApproval {
 }
 
 const ABORTED: ApprovalDecision = { approved: false, cancelled: true, reason: 'aborted' };
-const POLICY_REVOKED: ApprovalDecision = { approved: false, cancelled: false, reason: 'policy_revoked' };
+const POLICY_REVOKED: ApprovalDecision = {
+  approved: false,
+  cancelled: false,
+  reason: 'policy_revoked',
+};
 
 /** What a caller supplies for a new audit line; the store adds the id (and defaults the rest). */
 export type NewAuditRecord = Pick<ToolAuditRecord, 'toolName' | 'source' | 'outcome' | 'summary'> &

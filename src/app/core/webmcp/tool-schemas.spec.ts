@@ -45,13 +45,32 @@ describe('TOOL_CATALOG', () => {
     ['seat_attendee', 'ROUTE', 'attendees_unlocked', 'none', false, false, 'studio'],
     ['propose_auto_seating', 'ROUTE', 'attendees_unlocked', 'always', false, true, 'studio'],
     ['reset_venue_layout', 'ROUTE', 'full_supervised', 'always', false, true, 'studio'],
-    ['edit_focused_table', 'EPHEMERAL', 'floor_and_attendees', 'conditional', false, true, 'studio'],
+    [
+      'edit_focused_table',
+      'EPHEMERAL',
+      'floor_and_attendees',
+      'conditional',
+      false,
+      true,
+      'studio',
+    ],
     ['query_attendees', 'ROUTE', 'observe_only', 'none', true, false, 'attendees'],
     ['define_pairing_rule', 'ROUTE', 'attendees_unlocked', 'none', false, false, 'attendees'],
     ['enroll_attendee', 'SIGNAL_FORM', 'attendees_unlocked', 'none', false, false, 'attendees'],
-  ] as const)('%s: %s, %s, approval %s, readOnly %s, consequential %s, view %s', (name, scope, minTier, approval, readOnly, consequential, view) => {
-    expect(catalogEntry(name)).toMatchObject({ name, scope, minTier, approval, readOnly, consequential, view });
-  });
+  ] as const)(
+    '%s: %s, %s, approval %s, readOnly %s, consequential %s, view %s',
+    (name, scope, minTier, approval, readOnly, consequential, view) => {
+      expect(catalogEntry(name)).toMatchObject({
+        name,
+        scope,
+        minTier,
+        approval,
+        readOnly,
+        consequential,
+        view,
+      });
+    },
+  );
 
   it('has the 12 human labels', () => {
     expect(TOOL_CATALOG.map((entry) => entry.label)).toEqual([
@@ -78,7 +97,11 @@ describe('TOOL_CATALOG', () => {
       'propose_auto_seating',
       'reset_venue_layout',
     ]);
-    expect(routeToolsFor('attendees')).toEqual(['query_attendees', 'define_pairing_rule', 'enroll_attendee']);
+    expect(routeToolsFor('attendees')).toEqual([
+      'query_attendees',
+      'define_pairing_rule',
+      'enroll_attendee',
+    ]);
     expect(routeToolsFor('controls')).toEqual([]);
     // /studio 8 = 3 app + 5 route; /attendees 6 = 3 app + 2 route + form; /controls 3 = 3 app.
     const app = TOOL_CATALOG.filter((entry) => entry.scope === 'APP').length;
@@ -109,7 +132,9 @@ describe.each([...VG_TOOL_NAMES])('input schema of %s', (name: VgToolName) => {
     const properties = (json['properties'] ?? {}) as Record<string, { description?: string }>;
     for (const [property, definition] of Object.entries(properties)) {
       expect(property.length).toBeLessThanOrEqual(30);
-      expect(definition.description, `${name}.${property} needs a description`).toEqual(expect.any(String));
+      expect(definition.description, `${name}.${property} needs a description`).toEqual(
+        expect.any(String),
+      );
       expect(definition.description!.length).toBeLessThanOrEqual(150);
     }
   });
@@ -118,7 +143,9 @@ describe.each([...VG_TOOL_NAMES])('input schema of %s', (name: VgToolName) => {
     expect(isStrictInputSchema(schema)).toBe(true);
     const result = schema.safeParse({ ...entry.example, injected: true });
     expect(result.success).toBe(false);
-    expect(!result.success && result.error.issues.some((issue) => issue.code === 'unrecognized_keys')).toBe(true);
+    expect(
+      !result.success && result.error.issues.some((issue) => issue.code === 'unrecognized_keys'),
+    ).toBe(true);
   });
 
   it('accepts the catalog example and rejects the malformed example', () => {
@@ -138,9 +165,16 @@ describe('isStrictInputSchema', () => {
 
 describe('buildMalformedPayload', () => {
   it('turns numbers and booleans into strings, drops the first required field and adds `injected`', () => {
-    expect(buildMalformedPayload('reposition_table')).toEqual({ x: 'twelve', y: 'twelve', injected: true });
+    expect(buildMalformedPayload('reposition_table')).toEqual({
+      x: 'twelve',
+      y: 'twelve',
+      injected: true,
+    });
     expect(buildMalformedPayload('propose_auto_seating')).toEqual({ injected: true });
-    expect(buildMalformedPayload('query_attendees')).toEqual({ onlyUnassigned: 'yes', injected: true });
+    expect(buildMalformedPayload('query_attendees')).toEqual({
+      onlyUnassigned: 'yes',
+      injected: true,
+    });
     expect(buildMalformedPayload('add_floor_table')).not.toHaveProperty('label');
   });
 
@@ -152,8 +186,14 @@ describe('buildMalformedPayload', () => {
 
 describe('zero-trust rejections (PRD 8.2)', () => {
   it('names the stray property and the allowed ones', () => {
-    const rejected = reject(RepositionTableInput, { tableId: 'table_1', x: 4, y: 4, injected: true }, 'reposition_table');
-    expect(rejected.fieldErrors).toEqual(['injected: unknown property; allowed properties are tableId, x, y.']);
+    const rejected = reject(
+      RepositionTableInput,
+      { tableId: 'table_1', x: 4, y: 4, injected: true },
+      'reposition_table',
+    );
+    expect(rejected.fieldErrors).toEqual([
+      'injected: unknown property; allowed properties are tableId, x, y.',
+    ]);
     expect(rejected.message).toBe('Input rejected by VenueGrid validation (1 problem).');
     expect(rejected.retryHint).toBe(
       'Fix the listed fields and call reposition_table again with only the documented properties.',
@@ -171,8 +211,12 @@ describe('zero-trust rejections (PRD 8.2)', () => {
   });
 
   it('rejects Infinity and NaN without the deprecated finite() helper', () => {
-    expect(RepositionTableInput.safeParse({ tableId: 'table_1', x: Infinity, y: 4 }).success).toBe(false);
-    expect(RepositionTableInput.safeParse({ tableId: 'table_1', x: Number.NaN, y: 4 }).success).toBe(false);
+    expect(RepositionTableInput.safeParse({ tableId: 'table_1', x: Infinity, y: 4 }).success).toBe(
+      false,
+    );
+    expect(
+      RepositionTableInput.safeParse({ tableId: 'table_1', x: Number.NaN, y: 4 }).success,
+    ).toBe(false);
   });
 
   it('reports an out-of-range width as a range message', () => {
@@ -182,7 +226,10 @@ describe('zero-trust rejections (PRD 8.2)', () => {
   });
 
   it('reports every problem when a round table is also out of range', () => {
-    const rejected = reject(AddFloorTableInput, { ...catalogEntry('add_floor_table').example, widthMeters: 25 });
+    const rejected = reject(AddFloorTableInput, {
+      ...catalogEntry('add_floor_table').example,
+      widthMeters: 25,
+    });
     expect(rejected.fieldErrors).toEqual([
       'widthMeters: must be between 1.2 and 4.',
       'heightMeters: Round tables need heightMeters equal to widthMeters (the diameter).',
@@ -190,7 +237,10 @@ describe('zero-trust rejections (PRD 8.2)', () => {
   });
 
   it('reports a bad capacity as a range message', () => {
-    const rejected = reject(AddFloorTableInput, { ...catalogEntry('add_floor_table').example, capacity: 40 });
+    const rejected = reject(AddFloorTableInput, {
+      ...catalogEntry('add_floor_table').example,
+      capacity: 40,
+    });
     expect(rejected.fieldErrors).toEqual(['capacity: must be between 2 and 16.']);
   });
 
@@ -201,7 +251,9 @@ describe('zero-trust rejections (PRD 8.2)', () => {
       widthMeters: 2,
       heightMeters: 3,
     });
-    expect(rejected.fieldErrors).toEqual(['heightMeters: Round tables need heightMeters equal to widthMeters (the diameter).']);
+    expect(rejected.fieldErrors).toEqual([
+      'heightMeters: Round tables need heightMeters equal to widthMeters (the diameter).',
+    ]);
   });
 
   it('accepts a rectangular table whose width and height differ', () => {
@@ -216,7 +268,9 @@ describe('zero-trust rejections (PRD 8.2)', () => {
 
   it('refuses edit_focused_table({}) with the guidance message', () => {
     const rejected = reject(EditFocusedTableInput, {});
-    expect(rejected.fieldErrors).toEqual(['(root): Provide label, capacity, isVipZone, or remove: true.']);
+    expect(rejected.fieldErrors).toEqual([
+      '(root): Provide label, capacity, isVipZone, or remove: true.',
+    ]);
   });
 
   it('refuses remove combined with other edits', () => {
@@ -228,13 +282,25 @@ describe('zero-trust rejections (PRD 8.2)', () => {
 
   it('refuses a pairing rule between an attendee and themselves', () => {
     const schema = DefinePairingRuleInput(knownIds);
-    const rejected = reject(schema, { type: 'keep_apart', attendeeIdA: 'att_01', attendeeIdB: 'att_01', reason: 'Rivals' });
-    expect(rejected.fieldErrors).toEqual(['attendeeIdB: attendeeIdB must differ from attendeeIdA.']);
+    const rejected = reject(schema, {
+      type: 'keep_apart',
+      attendeeIdA: 'att_01',
+      attendeeIdB: 'att_01',
+      reason: 'Rivals',
+    });
+    expect(rejected.fieldErrors).toEqual([
+      'attendeeIdB: attendeeIdB must differ from attendeeIdA.',
+    ]);
   });
 
   it('refuses a pairing rule with an unknown attendee id', () => {
     const schema = DefinePairingRuleInput(knownIds);
-    const rejected = reject(schema, { type: 'seat_together', attendeeIdA: 'att_01', attendeeIdB: 'att_99', reason: 'Co-authors' });
+    const rejected = reject(schema, {
+      type: 'seat_together',
+      attendeeIdA: 'att_01',
+      attendeeIdB: 'att_99',
+      reason: 'Co-authors',
+    });
     expect(rejected.fieldErrors).toEqual([
       'attendeeIdB: Unknown attendee id "att_99". Use query_attendees to list valid ids.',
     ]);
@@ -243,7 +309,12 @@ describe('zero-trust rejections (PRD 8.2)', () => {
   it('reads the roster at validation time', () => {
     const ids = new Set<string>();
     const schema = DefinePairingRuleInput(() => ids);
-    const input = { type: 'seat_together', attendeeIdA: 'att_01', attendeeIdB: 'att_02', reason: 'Co-authors' };
+    const input = {
+      type: 'seat_together',
+      attendeeIdA: 'att_01',
+      attendeeIdB: 'att_02',
+      reason: 'Co-authors',
+    };
     expect(schema.safeParse(input).success).toBe(false);
     ids.add('att_01').add('att_02');
     expect(schema.safeParse(input).success).toBe(true);
@@ -255,11 +326,17 @@ describe('zero-trust rejections (PRD 8.2)', () => {
       firstName: 'A',
       tags: [],
     });
-    expect(rejected.fieldErrors).toEqual(['firstName: must be between 2 and 40.', 'tags: must be between 1 and 8.']);
+    expect(rejected.fieldErrors).toEqual([
+      'firstName: must be between 2 and 40.',
+      'tags: must be between 1 and 8.',
+    ]);
   });
 
   it('writes nested paths with brackets for array items', () => {
-    const rejected = reject(EnrollAttendeePayload, { ...catalogEntry('enroll_attendee').example, tags: ['ok', 7] });
+    const rejected = reject(EnrollAttendeePayload, {
+      ...catalogEntry('enroll_attendee').example,
+      tags: ['ok', 7],
+    });
     expect(rejected.fieldErrors).toEqual(['tags[1]: expected string, received number.']);
   });
 
@@ -296,7 +373,18 @@ describe('output schemas', () => {
       policy: { tier: 'floor_and_attendees', isActive: true, remainingSeconds: 899 },
       venue: { widthMeters: 20, heightMeters: 14, minWalkwayMeters: 1.2 },
       tables: [
-        { id: 'table_1', label: 'T1', x: 4, y: 4, widthMeters: 2.4, heightMeters: 2.4, capacity: 8, occupied: 3, isVipZone: true, pinned: false },
+        {
+          id: 'table_1',
+          label: 'T1',
+          x: 4,
+          y: 4,
+          widthMeters: 2.4,
+          heightMeters: 2.4,
+          capacity: 8,
+          occupied: 3,
+          isVipZone: true,
+          pinned: false,
+        },
       ],
       unassignedCount: 3,
       issueCount: 4,
@@ -305,21 +393,59 @@ describe('output schemas', () => {
       isClear: false,
       issueCount: 1,
       summary: '1 issue.',
-      issues: [{ code: 'TABLE_OVERLAP', severity: 'error', entityIds: ['table_1'], message: 'm', suggestedFix: 'f' }],
+      issues: [
+        {
+          code: 'TABLE_OVERLAP',
+          severity: 'error',
+          entityIds: ['table_1'],
+          message: 'm',
+          suggestedFix: 'f',
+        },
+      ],
     },
     switch_studio_view: { activeView: 'attendees', availableRouteTools: ['query_attendees'] },
-    reposition_table: { success: true, message: 'Moved.', table: { id: 'table_5', x: 15.2, y: 7.8 }, remainingIssues: 0 },
-    add_floor_table: { success: true, createdTableId: 'table_9', message: 'Added.', spatialWarnings: [] },
+    reposition_table: {
+      success: true,
+      message: 'Moved.',
+      table: { id: 'table_5', x: 15.2, y: 7.8 },
+      remainingIssues: 0,
+    },
+    add_floor_table: {
+      success: true,
+      createdTableId: 'table_9',
+      message: 'Added.',
+      spatialWarnings: [],
+    },
     seat_attendee: { success: true, message: 'Seated.', triggeredIssues: [] },
     propose_auto_seating: { status: 'approved', appliedCount: 3, summary: 'Seated 3 attendees.' },
     reset_venue_layout: { status: 'declined', message: 'Declined.' },
-    edit_focused_table: { success: true, tableId: 'table_1', status: 'updated', message: 'Updated.' },
+    edit_focused_table: {
+      success: true,
+      tableId: 'table_1',
+      status: 'updated',
+      message: 'Updated.',
+    },
     query_attendees: {
       totalCount: 1,
       returnedCount: 1,
-      attendees: [{ id: 'att_01', fullName: 'Maya Lin', company: 'Acme', isVip: true, dietaryOption: 'none', tableId: null, pinned: false }],
+      attendees: [
+        {
+          id: 'att_01',
+          fullName: 'Maya Lin',
+          company: 'Acme',
+          isVip: true,
+          dietaryOption: 'none',
+          tableId: null,
+          pinned: false,
+        },
+      ],
     },
-    define_pairing_rule: { success: true, ruleId: 'rule_04', immediateConflict: null, message: 'Created.' },
+    define_pairing_rule: {
+      success: true,
+      ruleId: 'rule_04',
+      immediateConflict: null,
+      message: 'Created.',
+    },
   };
   const names = Object.keys(TOOL_OUTPUT_SCHEMAS) as GuardedToolName[];
 
@@ -328,23 +454,42 @@ describe('output schemas', () => {
     expect(names).not.toContain('enroll_attendee');
   });
 
-  it.each(names)('%s accepts its sample, rejects extra and missing fields, and publishes a strict object', (name) => {
-    const schema = TOOL_OUTPUT_SCHEMAS[name];
-    expect(schema.safeParse(samples[name]).success).toBe(true);
-    expect(schema.safeParse({ ...(samples[name] as object), extra: 1 }).success).toBe(false);
-    expect(schema.safeParse({}).success).toBe(false);
+  it.each(names)(
+    '%s accepts its sample, rejects extra and missing fields, and publishes a strict object',
+    (name) => {
+      const schema = TOOL_OUTPUT_SCHEMAS[name];
+      expect(schema.safeParse(samples[name]).success).toBe(true);
+      expect(schema.safeParse({ ...(samples[name] as object), extra: 1 }).success).toBe(false);
+      expect(schema.safeParse({}).success).toBe(false);
 
-    const json = toToolJsonSchema(schema, 'output');
-    expect(json['type']).toBe('object');
-    expect(json['additionalProperties']).toBe(false);
-    expect(Array.isArray(json['required'])).toBe(true);
-  });
+      const json = toToolJsonSchema(schema, 'output');
+      expect(json['type']).toBe('object');
+      expect(json['additionalProperties']).toBe(false);
+      expect(Array.isArray(json['required'])).toBe(true);
+    },
+  );
 
   it('lets inspect_venue_state carry omittedTableCount and the cancelled statuses', () => {
     const inspect = TOOL_OUTPUT_SCHEMAS.inspect_venue_state;
-    expect(inspect.safeParse({ ...(samples.inspect_venue_state as object), omittedTableCount: 2 }).success).toBe(true);
-    expect(TOOL_OUTPUT_SCHEMAS.propose_auto_seating.safeParse({ status: 'cancelled', appliedCount: 0, summary: 's' }).success).toBe(true);
-    expect(TOOL_OUTPUT_SCHEMAS.edit_focused_table.safeParse({ success: false, tableId: 't', status: 'cancelled', message: 'm' }).success).toBe(true);
+    expect(
+      inspect.safeParse({ ...(samples.inspect_venue_state as object), omittedTableCount: 2 })
+        .success,
+    ).toBe(true);
+    expect(
+      TOOL_OUTPUT_SCHEMAS.propose_auto_seating.safeParse({
+        status: 'cancelled',
+        appliedCount: 0,
+        summary: 's',
+      }).success,
+    ).toBe(true);
+    expect(
+      TOOL_OUTPUT_SCHEMAS.edit_focused_table.safeParse({
+        success: false,
+        tableId: 't',
+        status: 'cancelled',
+        message: 'm',
+      }).success,
+    ).toBe(true);
   });
 });
 
@@ -352,21 +497,35 @@ describe('GuardRejectionSchema', () => {
   const rejection = {
     ok: false,
     outcome: 'POLICY_BLOCKED',
-    message: '"reposition_table" requires the Floor & Attendees session policy, but the active policy is Observe Only.',
+    message:
+      '"reposition_table" requires the Floor & Attendees session policy, but the active policy is Observe Only.',
     fieldErrors: [],
     requiredTier: 'floor_and_attendees',
-    retryHint: 'Ask the organizer to grant Floor & Attendees access in Access Controls, then retry.',
+    retryHint:
+      'Ask the organizer to grant Floor & Attendees access in Access Controls, then retry.',
   };
 
   it('accepts the D7 envelope', () => {
     expect(GuardRejectionSchema.safeParse(rejection).success).toBe(true);
-    expect(GuardRejectionSchema.safeParse({ ...rejection, outcome: 'VALIDATION_ERROR', requiredTier: null }).success).toBe(true);
+    expect(
+      GuardRejectionSchema.safeParse({
+        ...rejection,
+        outcome: 'VALIDATION_ERROR',
+        requiredTier: null,
+      }).success,
+    ).toBe(true);
   });
 
   it('enforces the length caps and the strict shape', () => {
-    expect(GuardRejectionSchema.safeParse({ ...rejection, message: 'x'.repeat(301) }).success).toBe(false);
-    expect(GuardRejectionSchema.safeParse({ ...rejection, retryHint: 'x'.repeat(161) }).success).toBe(false);
-    expect(GuardRejectionSchema.safeParse({ ...rejection, fieldErrors: Array(9).fill('a: b') }).success).toBe(false);
+    expect(GuardRejectionSchema.safeParse({ ...rejection, message: 'x'.repeat(301) }).success).toBe(
+      false,
+    );
+    expect(
+      GuardRejectionSchema.safeParse({ ...rejection, retryHint: 'x'.repeat(161) }).success,
+    ).toBe(false);
+    expect(
+      GuardRejectionSchema.safeParse({ ...rejection, fieldErrors: Array(9).fill('a: b') }).success,
+    ).toBe(false);
     expect(GuardRejectionSchema.safeParse({ ...rejection, ok: true }).success).toBe(false);
     expect(GuardRejectionSchema.safeParse({ ...rejection, stack: 'at x' }).success).toBe(false);
   });

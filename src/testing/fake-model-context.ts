@@ -173,7 +173,11 @@ export class FakeModelContext extends EventTarget {
    * Calls the stored `execute` directly and returns the raw result object (no JSON round trip).
    * The client defaults to a fresh, never-aborted signal; extra keys (for example symbols) are kept.
    */
-  async invoke(name: string, args: unknown, client: Partial<FakeToolClient> = {}): Promise<unknown> {
+  async invoke(
+    name: string,
+    args: unknown,
+    client: Partial<FakeToolClient> = {},
+  ): Promise<unknown> {
     const tool = this.tools.get(name);
     if (!tool) {
       throw new Error(`FakeModelContext: no tool named ${name}`);

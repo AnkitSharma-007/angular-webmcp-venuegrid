@@ -99,7 +99,10 @@ describe('StudioCommands', () => {
 
     it('treats a move to the same spot as a no-op with no history or log entry', () => {
       const ctx = setup();
-      expect(ctx.commands.moveTable('table_5', 14.65, 7.8)).toMatchObject({ ok: true, changed: false });
+      expect(ctx.commands.moveTable('table_5', 14.65, 7.8)).toMatchObject({
+        ok: true,
+        changed: false,
+      });
       expect(ctx.floorPlan.canUndo()).toBe(false);
       expect(ctx.log.entries()).toEqual([]);
     });
@@ -112,9 +115,18 @@ describe('StudioCommands', () => {
 
     it('reports unknown ids without touching history', () => {
       const ctx = setup();
-      expect(ctx.commands.moveTable('table_99', 1, 1)).toMatchObject({ ok: false, code: 'UNKNOWN_TABLE' });
-      expect(ctx.commands.seatAttendee('att_99', 'table_1')).toMatchObject({ ok: false, code: 'UNKNOWN_ATTENDEE' });
-      expect(ctx.commands.seatAttendee('att_22', 'table_99')).toMatchObject({ ok: false, code: 'UNKNOWN_TABLE' });
+      expect(ctx.commands.moveTable('table_99', 1, 1)).toMatchObject({
+        ok: false,
+        code: 'UNKNOWN_TABLE',
+      });
+      expect(ctx.commands.seatAttendee('att_99', 'table_1')).toMatchObject({
+        ok: false,
+        code: 'UNKNOWN_ATTENDEE',
+      });
+      expect(ctx.commands.seatAttendee('att_22', 'table_99')).toMatchObject({
+        ok: false,
+        code: 'UNKNOWN_TABLE',
+      });
       expect(ctx.floorPlan.canUndo()).toBe(false);
       expect(ctx.log.entries()).toEqual([]);
     });
@@ -127,7 +139,10 @@ describe('StudioCommands', () => {
         { shape: 'round', x: 10.004, y: 9, widthMeters: 2, heightMeters: 2, capacity: 8 },
         'agent',
       );
-      expect(result).toMatchObject({ ok: true, table: { id: 'table_7', label: 'T7', x: 10, pinned: false, isVipZone: false } });
+      expect(result).toMatchObject({
+        ok: true,
+        table: { id: 'table_7', label: 'T7', x: 10, pinned: false, isVipZone: false },
+      });
       expect(ctx.floorPlan.tables()).toHaveLength(7);
       expect(labels(ctx)[0]).toBe('Added T7 at 10.00m, 9.00m');
       ctx.commands.undo();
@@ -136,7 +151,14 @@ describe('StudioCommands', () => {
 
     it('refuses a 13th table', () => {
       const ctx = setup();
-      const input = { shape: 'round', x: 10, y: 9, widthMeters: 2, heightMeters: 2, capacity: 6 } as const;
+      const input = {
+        shape: 'round',
+        x: 10,
+        y: 9,
+        widthMeters: 2,
+        heightMeters: 2,
+        capacity: 6,
+      } as const;
       for (let i = 0; i < 6; i++) expect(ctx.commands.addTable(input).ok).toBe(true);
       const refused = ctx.commands.addTable(input);
       expect(refused).toMatchObject({ ok: false, code: 'TABLE_LIMIT' });
@@ -145,19 +167,36 @@ describe('StudioCommands', () => {
 
     it('updates fields, rounds sizes and names what changed', () => {
       const ctx = setup();
-      const result = ctx.commands.updateTable('table_3', { capacity: 8, widthMeters: 3.456 }, 'human');
-      expect(result).toMatchObject({ ok: true, changed: true, table: { capacity: 8, widthMeters: 3.46 } });
+      const result = ctx.commands.updateTable(
+        'table_3',
+        { capacity: 8, widthMeters: 3.456 },
+        'human',
+      );
+      expect(result).toMatchObject({
+        ok: true,
+        changed: true,
+        table: { capacity: 8, widthMeters: 3.46 },
+      });
       expect(labels(ctx)[0]).toBe('Edited T3: capacity, widthMeters');
-      expect(ctx.commands.updateTable('table_3', { capacity: 8 })).toMatchObject({ ok: true, changed: false });
+      expect(ctx.commands.updateTable('table_3', { capacity: 8 })).toMatchObject({
+        ok: true,
+        changed: false,
+      });
       expect(ctx.floorPlan.undoStack()).toHaveLength(1);
     });
 
     it('pins and unpins as an undoable step, and ignores a repeat', () => {
       const ctx = setup();
-      expect(ctx.commands.setTablePinned('table_2', true)).toMatchObject({ ok: true, changed: true });
+      expect(ctx.commands.setTablePinned('table_2', true)).toMatchObject({
+        ok: true,
+        changed: true,
+      });
       expect(table(ctx, 'table_2').pinned).toBe(true);
       expect(labels(ctx)[0]).toBe('Pinned T2');
-      expect(ctx.commands.setTablePinned('table_2', true)).toMatchObject({ ok: true, changed: false });
+      expect(ctx.commands.setTablePinned('table_2', true)).toMatchObject({
+        ok: true,
+        changed: false,
+      });
       ctx.commands.undo();
       expect(table(ctx, 'table_2').pinned).toBe(false);
     });
@@ -234,7 +273,10 @@ describe('StudioCommands', () => {
 
     it('treats seating at the current table as a no-op', () => {
       const ctx = setup();
-      expect(ctx.commands.seatAttendee('att_09', 'table_2')).toMatchObject({ ok: true, changed: false });
+      expect(ctx.commands.seatAttendee('att_09', 'table_2')).toMatchObject({
+        ok: true,
+        changed: false,
+      });
       expect(ctx.floorPlan.canUndo()).toBe(false);
     });
 
@@ -251,8 +293,16 @@ describe('StudioCommands', () => {
       const ctx = setup();
       ctx.commands.moveTable('table_5', 15.2, 7.8);
       ctx.roster.addAttendee({
-        id: 'att_25', firstName: 'Nia', lastName: 'Adeyemi', company: 'Lumen Labs', role: 'Designer',
-        isVip: false, dietaryOption: 'none', tags: [], tableId: 'table_3', pinned: false,
+        id: 'att_25',
+        firstName: 'Nia',
+        lastName: 'Adeyemi',
+        company: 'Lumen Labs',
+        role: 'Designer',
+        isVip: false,
+        dietaryOption: 'none',
+        tags: [],
+        tableId: 'table_3',
+        pinned: false,
       });
       ctx.commands.undo();
       expect(seatOf(ctx, 'att_25')).toBe('table_3');
@@ -260,17 +310,27 @@ describe('StudioCommands', () => {
 
     it('logs attendee pins without adding an undo step', () => {
       const ctx = setup();
-      expect(ctx.commands.setAttendeePinned('att_09', true, 'human')).toMatchObject({ ok: true, changed: true });
+      expect(ctx.commands.setAttendeePinned('att_09', true, 'human')).toMatchObject({
+        ok: true,
+        changed: true,
+      });
       expect(ctx.roster.byId().get('att_09')?.pinned).toBe(true);
       expect(ctx.log.entries()[0]).toMatchObject({ label: 'Pinned Rohan Mehta', undoable: false });
       expect(ctx.floorPlan.canUndo()).toBe(false);
-      expect(ctx.commands.setAttendeePinned('att_09', true)).toMatchObject({ ok: true, changed: false });
+      expect(ctx.commands.setAttendeePinned('att_09', true)).toMatchObject({
+        ok: true,
+        changed: false,
+      });
     });
 
     it('applies a seating plan as a single history entry with its rationale in the log', () => {
       const ctx = setup();
       const plan = planAutoSeating(
-        { tables: ctx.floorPlan.tables(), attendees: ctx.roster.attendees(), rules: ctx.roster.rules() },
+        {
+          tables: ctx.floorPlan.tables(),
+          attendees: ctx.roster.attendees(),
+          rules: ctx.roster.rules(),
+        },
         { groupByDietary: false },
       );
       expect(plan.assignments).toHaveLength(3);
@@ -305,7 +365,10 @@ describe('StudioCommands', () => {
   describe('quick fixes', () => {
     it('applies a move_table fix', () => {
       const ctx = setup();
-      const result = ctx.commands.applyQuickFix({ kind: 'move_table', tableId: 'table_5', x: 15.2, y: 7.8 }, 'human');
+      const result = ctx.commands.applyQuickFix(
+        { kind: 'move_table', tableId: 'table_5', x: 15.2, y: 7.8 },
+        'human',
+      );
       expect(result).toMatchObject({ ok: true, changed: true });
       expect(table(ctx, 'table_5').x).toBe(15.2);
       expect(ctx.analysis.issues().map((v) => v.code)).not.toContain('INSUFFICIENT_WALKWAY');
@@ -313,7 +376,10 @@ describe('StudioCommands', () => {
 
     it('applies a seat_attendee fix', () => {
       const ctx = setup();
-      const result = ctx.commands.applyQuickFix({ kind: 'seat_attendee', attendeeId: 'att_15', tableId: 'table_3' }, 'human');
+      const result = ctx.commands.applyQuickFix(
+        { kind: 'seat_attendee', attendeeId: 'att_15', tableId: 'table_3' },
+        'human',
+      );
       expect(result).toMatchObject({ ok: true, changed: true });
       expect(seatOf(ctx, 'att_15')).toBe('table_3');
       expect(ctx.analysis.issues().map((v) => v.code)).not.toContain('SEAT_TOGETHER_BROKEN');

@@ -221,12 +221,18 @@ describe('AccessControlStore audit log', () => {
     store.updateAudit(id, { outcome: 'SUCCESS', approval: 'approved', durationMs: 12.3 });
     store.updateAudit('audit_missing', { outcome: 'RUNTIME_ERROR' });
     expect(store.audit()).toHaveLength(1);
-    expect(store.audit()[0]).toMatchObject({ id, outcome: 'SUCCESS', approval: 'approved', durationMs: 12.3 });
+    expect(store.audit()[0]).toMatchObject({
+      id,
+      outcome: 'SUCCESS',
+      approval: 'approved',
+      durationMs: 12.3,
+    });
   });
 
   it(`keeps only the newest ${AUDIT_CAP} lines`, () => {
     const { store } = setup();
-    for (let i = 0; i < AUDIT_CAP + 5; i++) store.recordAudit(audit('SUCCESS', { summary: `call ${i}` }));
+    for (let i = 0; i < AUDIT_CAP + 5; i++)
+      store.recordAudit(audit('SUCCESS', { summary: `call ${i}` }));
     expect(store.audit()).toHaveLength(AUDIT_CAP);
     expect(store.audit()[0].summary).toBe(`call ${AUDIT_CAP + 4}`);
     expect(store.audit()[AUDIT_CAP - 1].summary).toBe('call 5');
@@ -249,7 +255,13 @@ describe('AccessControlStore audit log', () => {
 
   it('counts telemetry from the log', () => {
     const { store } = setup();
-    expect(store.telemetry()).toEqual({ total: 0, policyBlocked: 0, validationBlocked: 0, approved: 0, declined: 0 });
+    expect(store.telemetry()).toEqual({
+      total: 0,
+      policyBlocked: 0,
+      validationBlocked: 0,
+      approved: 0,
+      declined: 0,
+    });
 
     store.recordAudit(audit('SUCCESS'));
     store.recordAudit(audit('POLICY_BLOCKED'));

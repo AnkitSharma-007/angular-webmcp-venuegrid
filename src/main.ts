@@ -10,7 +10,9 @@ try {
   const runtime = await prepareWebMcpRuntime();
   await bootstrapApplication(
     App,
-    mergeApplicationConfig(appConfig, { providers: [{ provide: WEBMCP_RUNTIME, useValue: runtime }] }),
+    mergeApplicationConfig(appConfig, {
+      providers: [{ provide: WEBMCP_RUNTIME, useValue: runtime }],
+    }),
   );
 } catch (error) {
   console.error(error);

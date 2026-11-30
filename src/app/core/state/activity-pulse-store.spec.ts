@@ -53,7 +53,10 @@ describe('ActivityPulseStore', () => {
     expect(store.pulses()).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(store.pulses()).toHaveLength(1);
-    expect(store.pulses()[0]).toMatchObject({ startedAt: TEST_NOW + 500, expiresAt: TEST_NOW + 2_300 });
+    expect(store.pulses()[0]).toMatchObject({
+      startedAt: TEST_NOW + 500,
+      expiresAt: TEST_NOW + 2_300,
+    });
     vi.advanceTimersByTime(1_799);
     expect(store.pulses()).toHaveLength(1);
     vi.advanceTimersByTime(1);

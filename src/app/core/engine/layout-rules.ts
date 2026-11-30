@@ -92,7 +92,8 @@ function violation(
   return result;
 }
 
-const clampTo = (v: number, lo: number, hi: number): number => round2(Math.min(Math.max(v, lo), hi));
+const clampTo = (v: number, lo: number, hi: number): number =>
+  round2(Math.min(Math.max(v, lo), hi));
 
 /** A `move_table` quick fix: the suggested axis gets the value, the other axis keeps its place. */
 function moveFix(
@@ -220,26 +221,54 @@ function wallBreaches(table: TableNode, venue: VenueDimensions): WallBreach[] {
   const breaches: WallBreach[] = [];
   if (b.left < -EPS) {
     breaches.push({
-      wall: 'west', over: -b.left, dimension: 'width', venueSize: venue.widthMeters,
-      edge: 'left', edgePos: b.left, axis: 'x', limit: range.minX, direction: 'more',
+      wall: 'west',
+      over: -b.left,
+      dimension: 'width',
+      venueSize: venue.widthMeters,
+      edge: 'left',
+      edgePos: b.left,
+      axis: 'x',
+      limit: range.minX,
+      direction: 'more',
     });
   }
   if (b.right > venue.widthMeters + EPS) {
     breaches.push({
-      wall: 'east', over: b.right - venue.widthMeters, dimension: 'width', venueSize: venue.widthMeters,
-      edge: 'right', edgePos: b.right, axis: 'x', limit: range.maxX, direction: 'less',
+      wall: 'east',
+      over: b.right - venue.widthMeters,
+      dimension: 'width',
+      venueSize: venue.widthMeters,
+      edge: 'right',
+      edgePos: b.right,
+      axis: 'x',
+      limit: range.maxX,
+      direction: 'less',
     });
   }
   if (b.top < -EPS) {
     breaches.push({
-      wall: 'north', over: -b.top, dimension: 'depth', venueSize: venue.heightMeters,
-      edge: 'top', edgePos: b.top, axis: 'y', limit: range.minY, direction: 'more',
+      wall: 'north',
+      over: -b.top,
+      dimension: 'depth',
+      venueSize: venue.heightMeters,
+      edge: 'top',
+      edgePos: b.top,
+      axis: 'y',
+      limit: range.minY,
+      direction: 'more',
     });
   }
   if (b.bottom > venue.heightMeters + EPS) {
     breaches.push({
-      wall: 'south', over: b.bottom - venue.heightMeters, dimension: 'depth', venueSize: venue.heightMeters,
-      edge: 'bottom', edgePos: b.bottom, axis: 'y', limit: range.maxY, direction: 'less',
+      wall: 'south',
+      over: b.bottom - venue.heightMeters,
+      dimension: 'depth',
+      venueSize: venue.heightMeters,
+      edge: 'bottom',
+      edgePos: b.bottom,
+      axis: 'y',
+      limit: range.maxY,
+      direction: 'less',
     });
   }
   return breaches;
@@ -262,8 +291,7 @@ function outOfBounds({ tables, venue }: LayoutInput): RuleViolation[] {
       suggestedFix = `Set ${first.axis} to ${fmtM(first.limit)} or ${first.direction}.`;
     } else {
       const r = legalCenterRange(table, venue);
-      suggestedFix =
-        `Set x within ${fmtM(r.minX)}..${fmtM(r.maxX)} and y within ${fmtM(r.minY)}..${fmtM(r.maxY)}.`;
+      suggestedFix = `Set x within ${fmtM(r.minX)}..${fmtM(r.maxX)} and y within ${fmtM(r.minY)}..${fmtM(r.maxY)}.`;
     }
     const range = legalCenterRange(table, venue);
     const quickFix: QuickFix | undefined = table.pinned
@@ -311,7 +339,8 @@ function tablePairs({ tables, venue }: LayoutInput): RuleViolation[] {
       let suggestedFix: string;
       let quickFix: QuickFix | undefined;
       if (mover === null) {
-        suggestedFix = 'Both tables are pinned; ask the organizer to unpin one in the table inspector.';
+        suggestedFix =
+          'Both tables are pinned; ask the organizer to unpin one in the table inspector.';
       } else {
         const deficit = ceilTo(min - gap, 0.01);
         const sep = suggestSeparation(tableShape(mover), tableShape(other), min, venue);
@@ -320,7 +349,13 @@ function tablePairs({ tables, venue }: LayoutInput): RuleViolation[] {
       }
       const entityIds = mover === null ? [a.id, b.id] : [mover.id, other.id];
       result.push(
-        violation(overlap ? 'TABLE_OVERLAP' : 'INSUFFICIENT_WALKWAY', entityIds, message, suggestedFix, quickFix),
+        violation(
+          overlap ? 'TABLE_OVERLAP' : 'INSUFFICIENT_WALKWAY',
+          entityIds,
+          message,
+          suggestedFix,
+          quickFix,
+        ),
       );
     }
   }
@@ -353,7 +388,9 @@ function fixtureCollisions({ tables, fixtures, venue }: LayoutInput): RuleViolat
         suggestedFix = `Move unpinned "${table.id}" at least ${fmtM(deficit)} away${example(sep)}.`;
         quickFix = moveFix(table, sep, venue);
       }
-      result.push(violation('FIXTURE_COLLISION', [table.id, fixture.id], message, suggestedFix, quickFix));
+      result.push(
+        violation('FIXTURE_COLLISION', [table.id, fixture.id], message, suggestedFix, quickFix),
+      );
     }
   }
   return result;
@@ -413,13 +450,20 @@ function pairingViolations(input: LayoutInput): RuleViolation[] {
     const b = byId.get(rule.attendeeIds[1]);
     if (!a || !b) continue;
     result.push(
-      rule.type === 'keep_apart' ? keepApartBroken(input, rule, a, b) : seatTogetherBroken(input, rule, a, b),
+      rule.type === 'keep_apart'
+        ? keepApartBroken(input, rule, a, b)
+        : seatTogetherBroken(input, rule, a, b),
     );
   }
   return result;
 }
 
-function keepApartBroken(input: LayoutInput, rule: PairingRule, a: Attendee, b: Attendee): RuleViolation {
+function keepApartBroken(
+  input: LayoutInput,
+  rule: PairingRule,
+  a: Attendee,
+  b: Attendee,
+): RuleViolation {
   const tableId = a.tableId as string;
   const mover = !b.pinned ? b : !a.pinned ? a : null;
   let suggestedFix: string;
@@ -449,7 +493,12 @@ function keepApartBroken(input: LayoutInput, rule: PairingRule, a: Attendee, b: 
   );
 }
 
-function seatTogetherBroken(input: LayoutInput, rule: PairingRule, a: Attendee, b: Attendee): RuleViolation {
+function seatTogetherBroken(
+  input: LayoutInput,
+  rule: PairingRule,
+  a: Attendee,
+  b: Attendee,
+): RuleViolation {
   const tableA = a.tableId as string;
   const tableB = b.tableId as string;
   const occupancy = occupancyMap(input.tables, input.attendees);

@@ -4,7 +4,11 @@ import {
   provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideExperimentalWebMcpForms } from '@angular/forms/signals';
-import { provideRouter, withAutoCleanupInjectors, withComponentInputBinding } from '@angular/router';
+import {
+  provideRouter,
+  withAutoCleanupInjectors,
+  withComponentInputBinding,
+} from '@angular/router';
 import { routes } from './app.routes';
 import { provideAppWebMcpTools } from './core/webmcp/app-tools';
 

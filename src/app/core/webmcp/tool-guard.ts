@@ -134,7 +134,8 @@ function jsonSafe(value: unknown, depth: number): unknown {
 function auditArgs(rawArgs: unknown): Record<string, unknown> {
   if (rawArgs === undefined || rawArgs === null) return {};
   const safe = jsonSafe(rawArgs, 0);
-  if (typeof safe === 'object' && safe !== null && !Array.isArray(safe)) return safe as Record<string, unknown>;
+  if (typeof safe === 'object' && safe !== null && !Array.isArray(safe))
+    return safe as Record<string, unknown>;
   return { value: safe };
 }
 
@@ -171,7 +172,8 @@ export function createGuardedToolExecutor<I, O>(
     const startedAt = performance.now();
     const traceId = ids.next('trace');
     // Only the app's own symbol can select the simulator; any other value means an external agent.
-    const source: ToolSource = client?.[VG_INVOCATION_SOURCE] === 'dev_simulator' ? 'dev_simulator' : 'external_agent';
+    const source: ToolSource =
+      client?.[VG_INVOCATION_SOURCE] === 'dev_simulator' ? 'dev_simulator' : 'external_agent';
     const ctx: ToolContext = {
       actor: source === 'dev_simulator' ? 'simulator' : 'agent',
       source,
@@ -235,17 +237,24 @@ export function createGuardedToolExecutor<I, O>(
       onDelivered?: (out: O) => void,
     ): GuardedResult<O> => {
       const checked = spec.output.safeParse(candidate);
-      if (!checked.success) return runtimeFailure('Tool produced an invalid result; no data was returned.');
+      if (!checked.success)
+        return runtimeFailure('Tool produced an invalid result; no data was returned.');
       let data = checked.data;
       let text = JSON.stringify(data);
       if (text.length > OUTPUT_BUDGET && spec.fitToBudget) {
         const fitted = spec.output.safeParse(spec.fitToBudget(data));
-        if (!fitted.success) return runtimeFailure('Tool produced an invalid result; no data was returned.');
+        if (!fitted.success)
+          return runtimeFailure('Tool produced an invalid result; no data was returned.');
         data = fitted.data;
         text = JSON.stringify(data);
       }
-      if (text.length > OUTPUT_BUDGET) return runtimeFailure('Output exceeded the 1,500-character budget.');
-      writeAudit(outcome, typeof summary === 'string' ? summary : summary(data), text.slice(0, AUDIT_PREVIEW_MAX));
+      if (text.length > OUTPUT_BUDGET)
+        return runtimeFailure('Output exceeded the 1,500-character budget.');
+      writeAudit(
+        outcome,
+        typeof summary === 'string' ? summary : summary(data),
+        text.slice(0, AUDIT_PREVIEW_MAX),
+      );
       onDelivered?.(data);
       return data;
     };
@@ -258,7 +267,11 @@ export function createGuardedToolExecutor<I, O>(
     ): GuardedResult<O> => {
       if (candidate !== undefined) return deliver(candidate, outcome, summary);
       writeAudit(outcome, summary);
-      return rejection('RUNTIME_ERROR', summary, 'Call inspect_venue_state to confirm the current state, then retry.');
+      return rejection(
+        'RUNTIME_ERROR',
+        summary,
+        'Call inspect_venue_state to confirm the current state, then retry.',
+      );
     };
 
     const run = async (): Promise<GuardedResult<O>> => {
@@ -276,7 +289,10 @@ export function createGuardedToolExecutor<I, O>(
         const parsed = schema.safeParse(rawArgs ?? {});
         if (!parsed.success) {
           const formatted = formatZodIssues(parsed.error, rawArgs ?? {}, schema, spec.name);
-          writeAudit('VALIDATION_ERROR', `Rejected: ${formatted.fieldErrors.join(' ')}`.slice(0, MAX_REJECTION_MESSAGE));
+          writeAudit(
+            'VALIDATION_ERROR',
+            `Rejected: ${formatted.fieldErrors.join(' ')}`.slice(0, MAX_REJECTION_MESSAGE),
+          );
           return rejection('VALIDATION_ERROR', formatted.message, formatted.retryHint, {
             fieldErrors: formatted.fieldErrors,
           });
@@ -289,7 +305,10 @@ export function createGuardedToolExecutor<I, O>(
           return deliver(plan.early, 'SUCCESS', (out) => describeOutcome(spec.name, out));
         }
         if (plan !== null) {
-          writeAudit('PENDING_APPROVAL', `Waiting for organizer approval: ${plan.headline}`.slice(0, MAX_REJECTION_MESSAGE));
+          writeAudit(
+            'PENDING_APPROVAL',
+            `Waiting for organizer approval: ${plan.headline}`.slice(0, MAX_REJECTION_MESSAGE),
+          );
           const decision = await acl.requestApproval(
             { ...plan, toolName: spec.name, minTier: spec.minTier, traceId },
             ctx.signal,
@@ -297,7 +316,11 @@ export function createGuardedToolExecutor<I, O>(
           if (!decision.approved) {
             if (decision.reason === 'aborted') {
               approval = 'cancelled';
-              return deliverStop(spec.cancelledResult?.(), 'CANCELLED', 'Cancelled while waiting for approval.');
+              return deliverStop(
+                spec.cancelledResult?.(),
+                'CANCELLED',
+                'Cancelled while waiting for approval.',
+              );
             }
             if (decision.reason === 'policy_revoked') return policyBlocked();
             approval = 'declined';

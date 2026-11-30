@@ -26,7 +26,11 @@ const Input = z.strictObject({
 });
 type In = z.infer<typeof Input>;
 
-const Output = z.strictObject({ success: z.boolean(), message: z.string(), tableIds: z.array(z.string()) });
+const Output = z.strictObject({
+  success: z.boolean(),
+  message: z.string(),
+  tableIds: z.array(z.string()),
+});
 type Out = z.infer<typeof Output>;
 
 const moved: Out = { success: true, message: 'Moved table_5.', tableIds: ['table_5'] };
@@ -55,7 +59,11 @@ const approvalSpec = {
 const withApproval = (extra: Partial<VgToolSpec<In, Out>> = {}) =>
   makeSpec({
     approval: () => approvalSpec,
-    declinedResult: (note) => ({ success: false, message: `Organizer declined. Note: "${note}"`, tableIds: [] }),
+    declinedResult: (note) => ({
+      success: false,
+      message: `Organizer declined. Note: "${note}"`,
+      tableIds: [],
+    }),
     cancelledResult: () => ({ success: false, message: 'Cancelled.', tableIds: [] }),
     ...extra,
   });
@@ -64,7 +72,8 @@ function setup(spec: VgToolSpec<In, Out>) {
   TestBed.configureTestingModule({ providers: [provideVgTestingCore()] });
   const execute = createGuardedToolExecutor(spec);
   return {
-    call: (args: unknown, client?: GuardClient) => TestBed.runInInjectionContext(() => execute(args, client)),
+    call: (args: unknown, client?: GuardClient) =>
+      TestBed.runInInjectionContext(() => execute(args, client)),
     acl: TestBed.inject(AccessControlStore),
     clock: TestBed.inject(CLOCK) as FakeClock,
     pulses: TestBed.inject(ActivityPulseStore),
@@ -117,10 +126,14 @@ describe('ToolGuard policy', () => {
       message: `"test_tool" requires the Floor & Attendees session policy, but the active policy is Observe Only (expired at ${clockText(TEST_NOW + 15 * MIN)}).`,
       fieldErrors: [],
       requiredTier: 'floor_and_attendees',
-      retryHint: 'Ask the organizer to grant Floor & Attendees access in Access Controls, then retry.',
+      retryHint:
+        'Ask the organizer to grant Floor & Attendees access in Access Controls, then retry.',
     });
     expect(handler).not.toHaveBeenCalled();
-    expect(acl.audit()[0]).toMatchObject({ outcome: 'POLICY_BLOCKED', args: { x: 'twelve', injected: true } });
+    expect(acl.audit()[0]).toMatchObject({
+      outcome: 'POLICY_BLOCKED',
+      args: { x: 'twelve', injected: true },
+    });
   });
 
   it('allows the call one millisecond before expiry and blocks it at expiry', async () => {
@@ -155,41 +168,53 @@ describe('ToolGuard policy', () => {
     expect(result.requiredTier).toBe('full_supervised');
   });
 
-  it.each(['expired', 'revoked'] as const)('still runs observe_only tools when the policy is %s', async (state) => {
-    const { spec, handler } = makeSpec({ minTier: 'observe_only' as PolicyTier });
-    const { call, clock, acl } = setup(spec);
-    if (state === 'revoked') acl.revoke();
-    else clock.advance(15 * MIN);
-    expect(await call({ x: 1, y: 1 })).toEqual(moved);
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
+  it.each(['expired', 'revoked'] as const)(
+    'still runs observe_only tools when the policy is %s',
+    async (state) => {
+      const { spec, handler } = makeSpec({ minTier: 'observe_only' as PolicyTier });
+      const { call, clock, acl } = setup(spec);
+      if (state === 'revoked') acl.revoke();
+      else clock.advance(15 * MIN);
+      expect(await call({ x: 1, y: 1 })).toEqual(moved);
+      expect(handler).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe('ToolGuard zero-trust validation (PRD 8.2)', () => {
   it.each([
     ['x is a string', { x: 'twelve', y: 4 }, 'x: expected number, received string.'],
     ['y is missing', { x: 4 }, 'y: expected number, received undefined.'],
-    ['widthMeters is out of range', { x: 4, y: 4, widthMeters: 25 }, 'widthMeters: must be between 1.2 and 4.'],
+    [
+      'widthMeters is out of range',
+      { x: 4, y: 4, widthMeters: 25 },
+      'widthMeters: must be between 1.2 and 4.',
+    ],
     [
       'an unknown property is injected',
       { x: 4, y: 4, injected: true },
       'injected: unknown property; allowed properties are x, y, widthMeters.',
     ],
-  ])('rejects the call when %s, never reaching the handler', async (_label, payload, fieldError) => {
-    const { spec, handler } = makeSpec();
-    const { call, acl } = setup(spec);
+  ])(
+    'rejects the call when %s, never reaching the handler',
+    async (_label, payload, fieldError) => {
+      const { spec, handler } = makeSpec();
+      const { call, acl } = setup(spec);
 
-    const result = asRejection(await call(payload));
-    expect(result.outcome).toBe('VALIDATION_ERROR');
-    expect(result.fieldErrors).toEqual([fieldError]);
-    expect(result.message).toBe('Input rejected by VenueGrid validation (1 problem).');
-    expect(result.retryHint).toBe('Fix the listed fields and call test_tool again with only the documented properties.');
-    expect(result.requiredTier).toBeNull();
-    expect(handler).not.toHaveBeenCalled();
-    expect(acl.audit()[0]).toMatchObject({ outcome: 'VALIDATION_ERROR', toolName: 'test_tool' });
-    expect(acl.audit()[0].summary).toBe(`Rejected: ${fieldError}`);
-    expect(acl.telemetry().validationBlocked).toBe(1);
-  });
+      const result = asRejection(await call(payload));
+      expect(result.outcome).toBe('VALIDATION_ERROR');
+      expect(result.fieldErrors).toEqual([fieldError]);
+      expect(result.message).toBe('Input rejected by VenueGrid validation (1 problem).');
+      expect(result.retryHint).toBe(
+        'Fix the listed fields and call test_tool again with only the documented properties.',
+      );
+      expect(result.requiredTier).toBeNull();
+      expect(handler).not.toHaveBeenCalled();
+      expect(acl.audit()[0]).toMatchObject({ outcome: 'VALIDATION_ERROR', toolName: 'test_tool' });
+      expect(acl.audit()[0].summary).toBe(`Rejected: ${fieldError}`);
+      expect(acl.telemetry().validationBlocked).toBe(1);
+    },
+  );
 
   it('treats a missing payload as an empty object', async () => {
     TestBed.configureTestingModule({ providers: [provideVgTestingCore()] });
@@ -205,9 +230,9 @@ describe('ToolGuard zero-trust validation (PRD 8.2)', () => {
     const execute = createGuardedToolExecutor(noArgs);
     expect(await TestBed.runInInjectionContext(() => execute(undefined))).toEqual(moved);
     expect(await TestBed.runInInjectionContext(() => execute(null))).toEqual(moved);
-    expect(asRejection(await TestBed.runInInjectionContext(() => execute({ injected: true }))).outcome).toBe(
-      'VALIDATION_ERROR',
-    );
+    expect(
+      asRejection(await TestBed.runInInjectionContext(() => execute({ injected: true }))).outcome,
+    ).toBe('VALIDATION_ERROR');
   });
 
   it('never coerces: a numeric string stays a validation error', async () => {
@@ -255,7 +280,11 @@ describe('ToolGuard approval', () => {
     await flush();
     acl.decline(acl.approvals()[0].id, '  Keep T1 unchanged  ');
 
-    expect(await pending).toEqual({ success: false, message: 'Organizer declined. Note: "Keep T1 unchanged"', tableIds: [] });
+    expect(await pending).toEqual({
+      success: false,
+      message: 'Organizer declined. Note: "Keep T1 unchanged"',
+      tableIds: [],
+    });
     expect(handler).not.toHaveBeenCalled();
     expect(acl.audit()).toHaveLength(1);
     expect(acl.audit()[0]).toMatchObject({
@@ -346,7 +375,11 @@ describe('ToolGuard approval', () => {
   });
 
   it('answers straight away when the approval hook returns an early result', async () => {
-    const early: Out = { success: true, message: 'All attendees are already seated.', tableIds: [] };
+    const early: Out = {
+      success: true,
+      message: 'All attendees are already seated.',
+      tableIds: [],
+    };
     const { spec, handler } = withApproval({ approval: () => ({ early }) });
     const { call, acl } = setup(spec);
 
@@ -354,7 +387,10 @@ describe('ToolGuard approval', () => {
     expect(handler).not.toHaveBeenCalled();
     expect(acl.approvals()).toEqual([]);
     expect(acl.audit()).toHaveLength(1);
-    expect(acl.audit()[0]).toMatchObject({ outcome: 'SUCCESS', summary: 'All attendees are already seated.' });
+    expect(acl.audit()[0]).toMatchObject({
+      outcome: 'SUCCESS',
+      summary: 'All attendees are already seated.',
+    });
     expect(acl.audit()[0].approval).toBeUndefined();
   });
 
@@ -378,7 +414,10 @@ describe('ToolGuard approval', () => {
     const { spec } = makeSpec({ approval });
     const { call } = setup(spec);
     await call({ x: 3, y: 4 }, { [VG_INVOCATION_SOURCE]: 'dev_simulator' });
-    expect(approval).toHaveBeenCalledWith({ x: 3, y: 4 }, expect.objectContaining({ actor: 'simulator' }));
+    expect(approval).toHaveBeenCalledWith(
+      { x: 3, y: 4 },
+      expect.objectContaining({ actor: 'simulator' }),
+    );
   });
 });
 
@@ -425,7 +464,9 @@ describe('ToolGuard runtime safety', () => {
   });
 
   it('refuses an output over 1,500 characters', async () => {
-    const { spec } = makeSpec({ handler: () => ({ success: true, message: 'x'.repeat(1_600), tableIds: [] }) });
+    const { spec } = makeSpec({
+      handler: () => ({ success: true, message: 'x'.repeat(1_600), tableIds: [] }),
+    });
     const { call, acl } = setup(spec);
     const result = asRejection(await call({ x: 1, y: 2 }));
     expect(result.outcome).toBe('RUNTIME_ERROR');
@@ -438,7 +479,11 @@ describe('ToolGuard runtime safety', () => {
     const fit = vi.fn((out: Out): Out => ({ ...out, message: out.message.slice(0, 100) }));
     const { spec } = makeSpec({ handler: () => big, fitToBudget: fit });
     const { call } = setup(spec);
-    expect(await call({ x: 1, y: 2 })).toEqual({ success: true, message: 'x'.repeat(100), tableIds: [] });
+    expect(await call({ x: 1, y: 2 })).toEqual({
+      success: true,
+      message: 'x'.repeat(100),
+      tableIds: [],
+    });
     expect(fit).toHaveBeenCalledTimes(1);
 
     const stillBig = makeSpec({ handler: () => big, fitToBudget: (out) => out });
@@ -447,7 +492,10 @@ describe('ToolGuard runtime safety', () => {
       'Output exceeded the 1,500-character budget.',
     );
 
-    const broken = makeSpec({ handler: () => big, fitToBudget: () => ({ nope: true }) as unknown as Out });
+    const broken = makeSpec({
+      handler: () => big,
+      fitToBudget: () => ({ nope: true }) as unknown as Out,
+    });
     TestBed.resetTestingModule();
     expect(asRejection(await setup(broken.spec).call({ x: 1, y: 2 })).message).toBe(
       'Tool produced an invalid result; no data was returned.',
@@ -463,7 +511,11 @@ describe('ToolGuard runtime safety', () => {
   });
 
   it('records a domain refusal as SUCCESS with a "Refused:" summary', async () => {
-    const refusal: Out = { success: false, message: 'Table "table_1" is pinned by the organizer.', tableIds: [] };
+    const refusal: Out = {
+      success: false,
+      message: 'Table "table_1" is pinned by the organizer.',
+      tableIds: [],
+    };
     const { spec } = makeSpec({ handler: () => refusal });
     const { call, acl } = setup(spec);
     expect(await call({ x: 1, y: 2 })).toEqual(refusal);
@@ -495,7 +547,10 @@ describe('ToolGuard source, actor and audit detail', () => {
   it('ignores look-alike markers that are not the app symbol or not the right value', async () => {
     const { spec } = makeSpec();
     const { call, acl } = setup(spec);
-    const forged = { source: 'dev_simulator', [Symbol('venuegrid.v1.invocationSource')]: 'dev_simulator' };
+    const forged = {
+      source: 'dev_simulator',
+      [Symbol('venuegrid.v1.invocationSource')]: 'dev_simulator',
+    };
     await call({ x: 1, y: 2 }, forged as GuardClient);
     await call({ x: 1, y: 2 }, { [VG_INVOCATION_SOURCE]: 'admin' });
     expect(acl.audit().map((r) => r.source)).toEqual(['external_agent', 'external_agent']);
@@ -507,7 +562,10 @@ describe('ToolGuard source, actor and audit detail', () => {
     await call({
       x: 'y'.repeat(500),
       y: 3,
-      nested: { deep: { deeper: { deepest: { gone: 1 } } }, list: [1, 'z'.repeat(300), undefined, () => 1] },
+      nested: {
+        deep: { deeper: { deepest: { gone: 1 } } },
+        list: [1, 'z'.repeat(300), undefined, () => 1],
+      },
       big: 10n,
       notFinite: Infinity,
     });
@@ -516,7 +574,12 @@ describe('ToolGuard source, actor and audit detail', () => {
     expect(stored['y']).toBe(3);
     expect(stored['big']).toBe('10');
     expect(stored['notFinite']).toBe('Infinity');
-    expect((stored['nested'] as { list: unknown[] }).list).toEqual([1, 'z'.repeat(200), null, null]);
+    expect((stored['nested'] as { list: unknown[] }).list).toEqual([
+      1,
+      'z'.repeat(200),
+      null,
+      null,
+    ]);
     expect(JSON.parse(JSON.stringify(stored))).toEqual(stored);
     expect(JSON.stringify(stored)).not.toContain('gone');
   });
@@ -543,7 +606,9 @@ describe('ToolGuard source, actor and audit detail', () => {
   });
 
   it('keeps the first 400 characters of the result as a preview', async () => {
-    const { spec } = makeSpec({ handler: () => ({ success: true, message: 'm'.repeat(900), tableIds: [] }) });
+    const { spec } = makeSpec({
+      handler: () => ({ success: true, message: 'm'.repeat(900), tableIds: [] }),
+    });
     const { call, acl } = setup(spec);
     await call({ x: 1, y: 2 });
     const preview = acl.audit()[0].resultPreview as string;
@@ -568,7 +633,10 @@ describe('ToolGuard activity pulses', () => {
   });
 
   it('emits nothing when the tool names no tables', async () => {
-    const { spec } = makeSpec({ ...pulsing, handler: () => ({ success: false, message: 'Refused.', tableIds: [] }) });
+    const { spec } = makeSpec({
+      ...pulsing,
+      handler: () => ({ success: false, message: 'Refused.', tableIds: [] }),
+    });
     const { call, pulses } = setup(spec);
     await call({ x: 1, y: 2 });
     expect(pulses.pulses()).toEqual([]);
@@ -608,7 +676,8 @@ describe('ToolGuard activity pulses', () => {
 });
 
 describe('defineVgTool', () => {
-  const define = (overrides: Partial<VgToolSpec<In, Out>> = {}) => defineVgTool(makeSpec(overrides).spec);
+  const define = (overrides: Partial<VgToolSpec<In, Out>> = {}) =>
+    defineVgTool(makeSpec(overrides).spec);
 
   it('builds the descriptor Angular registers, with Zod-generated schemas', () => {
     const tool = define({ annotations: { readOnlyHint: true, consequentialHint: false } });
@@ -627,8 +696,15 @@ describe('defineVgTool', () => {
   it('attaches outputSchema as anyOf[success, GuardRejection] (D3)', () => {
     const tool = define() as unknown as { outputSchema: { anyOf: Array<Record<string, unknown>> } };
     expect(tool.outputSchema.anyOf).toHaveLength(2);
-    expect(tool.outputSchema.anyOf[0]).toMatchObject({ type: 'object', additionalProperties: false });
-    expect(Object.keys(tool.outputSchema.anyOf[0]['properties'] as object)).toEqual(['success', 'message', 'tableIds']);
+    expect(tool.outputSchema.anyOf[0]).toMatchObject({
+      type: 'object',
+      additionalProperties: false,
+    });
+    expect(Object.keys(tool.outputSchema.anyOf[0]['properties'] as object)).toEqual([
+      'success',
+      'message',
+      'tableIds',
+    ]);
     expect(Object.keys(tool.outputSchema.anyOf[1]['properties'] as object)).toEqual([
       'ok',
       'outcome',
@@ -645,7 +721,9 @@ describe('defineVgTool', () => {
     const signal = new AbortController().signal;
     const ok = await TestBed.runInInjectionContext(() => tool.execute({ x: 1, y: 2 }, { signal }));
     expect(ok).toEqual(moved);
-    const bad = await TestBed.runInInjectionContext(() => tool.execute({ x: 'twelve', y: 2 }, { signal }));
+    const bad = await TestBed.runInInjectionContext(() =>
+      tool.execute({ x: 'twelve', y: 2 }, { signal }),
+    );
     expect(asRejection(bad).outcome).toBe('VALIDATION_ERROR');
   });
 
@@ -655,11 +733,15 @@ describe('defineVgTool', () => {
   });
 
   it('throws VG_TOOL_NOT_STRICT for a schema that accepts unknown properties', () => {
-    expect(() => define({ input: () => z.object({ x: z.number(), y: z.number() }) })).toThrow(/VG_TOOL_NOT_STRICT/);
-    expect(() => define({ input: () => z.looseObject({ x: z.number(), y: z.number() }) })).toThrow(/VG_TOOL_NOT_STRICT/);
-    expect(() => define({ input: () => z.object({ x: z.number(), y: z.number() }).passthrough() })).toThrow(
+    expect(() => define({ input: () => z.object({ x: z.number(), y: z.number() }) })).toThrow(
       /VG_TOOL_NOT_STRICT/,
     );
+    expect(() => define({ input: () => z.looseObject({ x: z.number(), y: z.number() }) })).toThrow(
+      /VG_TOOL_NOT_STRICT/,
+    );
+    expect(() =>
+      define({ input: () => z.object({ x: z.number(), y: z.number() }).passthrough() }),
+    ).toThrow(/VG_TOOL_NOT_STRICT/);
   });
 
   it('throws VG_TOOL_BUDGET for a 31-character name', () => {
@@ -674,9 +756,12 @@ describe('defineVgTool', () => {
 
   it('throws VG_TOOL_BUDGET for a parameter name over 30 characters or a parameter description over 150', () => {
     const longName = 'p'.repeat(31);
-    expect(() => define({ input: () => z.strictObject({ [longName]: z.number() }) as never })).toThrow(/VG_TOOL_BUDGET/);
+    expect(() =>
+      define({ input: () => z.strictObject({ [longName]: z.number() }) as never }),
+    ).toThrow(/VG_TOOL_BUDGET/);
 
-    const withDescription = (text: string) => () => z.strictObject({ x: z.number().describe(text) }) as never;
+    const withDescription = (text: string) => () =>
+      z.strictObject({ x: z.number().describe(text) }) as never;
     expect(() => define({ input: withDescription('d'.repeat(150)) })).not.toThrow();
     expect(() => define({ input: withDescription('d'.repeat(151)) })).toThrow(/VG_TOOL_BUDGET/);
   });

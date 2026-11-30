@@ -43,7 +43,16 @@ describe('FakeClock', () => {
     clock.advance(600);
     // t=100 fast, 200 fast, 300 slow + fast + slow-2 (registration order), 400 fast, 500 fast, 600 all three.
     expect(order).toEqual([
-      'fast', 'fast', 'slow', 'fast', 'slow-2', 'fast', 'fast', 'slow', 'fast', 'slow-2',
+      'fast',
+      'fast',
+      'slow',
+      'fast',
+      'slow-2',
+      'fast',
+      'fast',
+      'slow',
+      'fast',
+      'slow-2',
     ]);
   });
 

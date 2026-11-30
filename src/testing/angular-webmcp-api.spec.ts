@@ -25,23 +25,42 @@ function context(): FakeModelContext {
   return globalThis.__vgFakeModelContext as FakeModelContext;
 }
 
-function spikeTool(name: string, overrides: Partial<WebMcpToolDescriptor> = {}): WebMcpToolDescriptor {
+function spikeTool(
+  name: string,
+  overrides: Partial<WebMcpToolDescriptor> = {},
+): WebMcpToolDescriptor {
   return { name, description: `Spike tool ${name}`, execute: () => ({ ok: true }), ...overrides };
 }
 
-function createInjector(...providers: Parameters<typeof createEnvironmentInjector>[0]): EnvironmentInjector {
+function createInjector(
+  ...providers: Parameters<typeof createEnvironmentInjector>[0]
+): EnvironmentInjector {
   return createEnvironmentInjector(providers, TestBed.inject(EnvironmentInjector));
 }
 
-@Component({ selector: 'vg-spike-tool-host', template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({
+  selector: 'vg-spike-tool-host',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
 class SpikeToolHost {
-  readonly registration: Promise<void> = declareExperimentalWebMcpTool(spikeTool('spike_component'));
+  readonly registration: Promise<void> = declareExperimentalWebMcpTool(
+    spikeTool('spike_component'),
+  );
 }
 
-@Component({ selector: 'vg-spike-page', template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({
+  selector: 'vg-spike-page',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
 class SpikePage {}
 
-@Component({ selector: 'vg-spike-form-host', template: '', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({
+  selector: 'vg-spike-form-host',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
 class SpikeFormHost {
   readonly submitted = signal(0);
   private readonly model = signal({ firstName: 'Ada', lastName: 'Lovelace', tags: ['guest'] });
@@ -93,7 +112,9 @@ describe('Angular WebMCP API spikes', () => {
     const GREETING = new InjectionToken<string>('spike-greeting');
     const injector = createInjector(
       { provide: GREETING, useValue: 'hello' },
-      provideExperimentalWebMcpTools([spikeTool('spike_inject', { execute: () => ({ greeting: inject(GREETING) }) })]),
+      provideExperimentalWebMcpTools([
+        spikeTool('spike_inject', { execute: () => ({ greeting: inject(GREETING) }) }),
+      ]),
     );
 
     await expect(context().invoke('spike_inject', {})).resolves.toEqual({ greeting: 'hello' });
@@ -160,7 +181,11 @@ describe('Angular WebMCP API spikes', () => {
       providers: [
         provideRouter(
           [
-            { path: 'a', component: SpikePage, providers: [provideExperimentalWebMcpTools([spikeTool('spike_route_a')])] },
+            {
+              path: 'a',
+              component: SpikePage,
+              providers: [provideExperimentalWebMcpTools([spikeTool('spike_route_a')])],
+            },
             { path: 'b', component: SpikePage },
           ],
           withAutoCleanupInjectors(),
@@ -187,7 +212,10 @@ describe('Angular WebMCP API spikes', () => {
 
       const tool = context().tool('spike_form');
       expect(tool).toBeDefined();
-      const schema = tool?.inputSchema as { properties: Record<string, unknown>; required?: string[] };
+      const schema = tool?.inputSchema as {
+        properties: Record<string, unknown>;
+        required?: string[];
+      };
       expect(schema.properties['tags']).toEqual({ type: 'array', items: { type: 'string' } });
       expect(schema.required).toEqual(expect.arrayContaining(['firstName', 'lastName']));
 
@@ -198,24 +226,35 @@ describe('Angular WebMCP API spikes', () => {
     it.each([
       ['an empty string', ''],
       ['null', null],
-    ])('reports %s in a required field as text starting with "Form submission failed"', async (_label, blank) => {
-      const fixture = TestBed.createComponent(SpikeFormHost);
-      await fixture.whenStable();
+    ])(
+      'reports %s in a required field as text starting with "Form submission failed"',
+      async (_label, blank) => {
+        const fixture = TestBed.createComponent(SpikeFormHost);
+        await fixture.whenStable();
 
-      const failure = (await context().invoke('spike_form', { firstName: blank, lastName: 'Lovelace', tags: ['guest'] })) as {
-        content: { type: string; text: string }[];
-      };
+        const failure = (await context().invoke('spike_form', {
+          firstName: blank,
+          lastName: 'Lovelace',
+          tags: ['guest'],
+        })) as {
+          content: { type: string; text: string }[];
+        };
 
-      expect(failure.content[0].text).toBe('Form submission failed:\nfirstName: required');
-      expect(fixture.componentInstance.submitted()).toBe(0);
-      fixture.destroy();
-    });
+        expect(failure.content[0].text).toBe('Form submission failed:\nfirstName: required');
+        expect(fixture.componentInstance.submitted()).toBe(0);
+        fixture.destroy();
+      },
+    );
 
     it('submits a valid payload and returns the built-in success text', async () => {
       const fixture = TestBed.createComponent(SpikeFormHost);
       await fixture.whenStable();
 
-      const success = (await context().invoke('spike_form', { firstName: 'Grace', lastName: 'Hopper', tags: ['vip'] })) as {
+      const success = (await context().invoke('spike_form', {
+        firstName: 'Grace',
+        lastName: 'Hopper',
+        tags: ['vip'],
+      })) as {
         content: { text: string }[];
       };
 
@@ -228,7 +267,10 @@ describe('Angular WebMCP API spikes', () => {
       const fixture = TestBed.createComponent(SpikeFormHost);
       await fixture.whenStable();
 
-      const result = (await context().invoke('spike_form', { lastName: 'Lovelace', tags: ['guest'] })) as {
+      const result = (await context().invoke('spike_form', {
+        lastName: 'Lovelace',
+        tags: ['guest'],
+      })) as {
         content: { text: string }[];
       };
 

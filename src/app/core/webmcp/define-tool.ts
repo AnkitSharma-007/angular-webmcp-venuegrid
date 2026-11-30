@@ -24,10 +24,15 @@ function budgetError(message: string): Error {
 }
 
 /** Throws `VG_TOOL_BUDGET` (development builds only) when a tool is over a documented budget. */
-function assertBudgets(spec: Pick<VgToolSpec, 'name' | 'description'>, inputSchema: Record<string, unknown>): void {
+function assertBudgets(
+  spec: Pick<VgToolSpec, 'name' | 'description'>,
+  inputSchema: Record<string, unknown>,
+): void {
   if (!isDevMode()) return;
   if (spec.name.length > TOOL_BUDGETS.nameMax) {
-    throw budgetError(`tool name "${spec.name}" is ${spec.name.length} characters; the limit is ${TOOL_BUDGETS.nameMax}.`);
+    throw budgetError(
+      `tool name "${spec.name}" is ${spec.name.length} characters; the limit is ${TOOL_BUDGETS.nameMax}.`,
+    );
   }
   if (spec.description.length > TOOL_BUDGETS.descriptionMax) {
     throw budgetError(
@@ -37,7 +42,9 @@ function assertBudgets(spec: Pick<VgToolSpec, 'name' | 'description'>, inputSche
   const properties = (inputSchema['properties'] ?? {}) as Record<string, { description?: unknown }>;
   for (const [property, definition] of Object.entries(properties)) {
     if (property.length > TOOL_BUDGETS.parameterNameMax) {
-      throw budgetError(`"${spec.name}" parameter "${property}" is longer than ${TOOL_BUDGETS.parameterNameMax} characters.`);
+      throw budgetError(
+        `"${spec.name}" parameter "${property}" is longer than ${TOOL_BUDGETS.parameterNameMax} characters.`,
+      );
     }
     const text = typeof definition?.description === 'string' ? definition.description : '';
     if (text.length > TOOL_BUDGETS.parameterDescriptionMax) {
@@ -65,7 +72,10 @@ export function defineVgTool<I, O>(spec: VgToolSpec<I, O>): WebMcpToolDescriptor
   assertBudgets(spec, inputSchema);
 
   const outputSchema = {
-    anyOf: [toToolJsonSchema(spec.output, 'output'), toToolJsonSchema(GuardRejectionSchema, 'output')],
+    anyOf: [
+      toToolJsonSchema(spec.output, 'output'),
+      toToolJsonSchema(GuardRejectionSchema, 'output'),
+    ],
   };
   const guarded = createGuardedToolExecutor(spec);
 

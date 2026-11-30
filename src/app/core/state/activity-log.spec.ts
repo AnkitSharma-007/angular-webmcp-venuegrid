@@ -29,7 +29,8 @@ describe('ActivityLog', () => {
 
   it('keeps only the latest 100 entries', () => {
     const { log } = setup();
-    for (let i = 1; i <= ACTIVITY_LOG_CAP + 3; i++) log.append({ actor: 'human', label: `E${i}`, undoable: true });
+    for (let i = 1; i <= ACTIVITY_LOG_CAP + 3; i++)
+      log.append({ actor: 'human', label: `E${i}`, undoable: true });
     expect(log.entries()).toHaveLength(ACTIVITY_LOG_CAP);
     expect(log.entries()[0].label).toBe(`E${ACTIVITY_LOG_CAP + 3}`);
     expect(log.entries().at(-1)?.label).toBe('E4');

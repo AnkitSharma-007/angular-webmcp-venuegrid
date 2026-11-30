@@ -35,7 +35,11 @@ const table = (id: string, over: Partial<TableNode> = {}): TableNode => ({
   ...over,
 });
 
-const fixture = (id: string, kind: FixtureNode['kind'], over: Partial<FixtureNode> = {}): FixtureNode => ({
+const fixture = (
+  id: string,
+  kind: FixtureNode['kind'],
+  over: Partial<FixtureNode> = {},
+): FixtureNode => ({
   id,
   kind,
   label: id,
@@ -58,7 +62,13 @@ const input = (over: Partial<LayoutInput>): LayoutInput => ({
 describe('layout rules: spatial', () => {
   describe('OUT_OF_BOUNDS', () => {
     it('reports one wall with the exact message and fix', () => {
-      const t3 = table('table_3', { shape: 'rectangular', x: 19.2, y: 7, widthMeters: 3, heightMeters: 1.6 });
+      const t3 = table('table_3', {
+        shape: 'rectangular',
+        x: 19.2,
+        y: 7,
+        widthMeters: 3,
+        heightMeters: 1.6,
+      });
       const [v] = evaluateLayoutRules(input({ tables: [t3] }));
       expect(v.code).toBe('OUT_OF_BOUNDS');
       expect(v.severity).toBe('error');
@@ -73,11 +83,7 @@ describe('layout rules: spatial', () => {
     it('reports the west, north and south walls', () => {
       const [west, north, south] = evaluateLayoutRules(
         input({
-          tables: [
-            table('w', { x: 0.4 }),
-            table('n', { y: 0.5 }),
-            table('s', { y: 13.5 }),
-          ],
+          tables: [table('w', { x: 0.4 }), table('n', { y: 0.5 }), table('s', { y: 13.5 })],
         }),
       );
       expect(west.message).toBe(
@@ -123,13 +129,17 @@ describe('layout rules: spatial', () => {
       expect(v.message).toBe(
         'Walkway too narrow: "b" is 0.65m from "a" (minimum clearance is 1.20m).',
       );
-      expect(v.suggestedFix).toBe('Move unpinned "b" at least 0.55m farther away (e.g., x >= 8.20m).');
+      expect(v.suggestedFix).toBe(
+        'Move unpinned "b" at least 0.55m farther away (e.g., x >= 8.20m).',
+      );
     });
 
     it('picks the only unpinned table as the mover even when it comes first', () => {
       const [v] = evaluateLayoutRules(input({ tables: [a(), b({ x: 7.65, pinned: true })] }));
       expect(v.entityIds).toEqual(['a', 'b']);
-      expect(v.suggestedFix).toMatch(/^Move unpinned "a" at least 0\.55m farther away \(e\.g\., x <= /);
+      expect(v.suggestedFix).toMatch(
+        /^Move unpinned "a" at least 0\.55m farther away \(e\.g\., x <= /,
+      );
     });
 
     it('reports overlap instead of walkway, never both', () => {
@@ -139,7 +149,9 @@ describe('layout rules: spatial', () => {
       expect(result[0].message).toBe(
         'Tables overlap: "b" intrudes 0.30m into "a" (minimum clearance is 1.20m).',
       );
-      expect(result[0].suggestedFix).toBe('Move unpinned "b" at least 1.50m farther away (e.g., x >= 8.20m).');
+      expect(result[0].suggestedFix).toBe(
+        'Move unpinned "b" at least 1.50m farther away (e.g., x >= 8.20m).',
+      );
     });
 
     it('does not report a gap of exactly the minimum walkway', () => {
@@ -151,7 +163,9 @@ describe('layout rules: spatial', () => {
         input({ tables: [a({ pinned: true }), b({ x: 7.65, pinned: true })] }),
       );
       expect(v.entityIds).toEqual(['a', 'b']);
-      expect(v.message).toBe('Walkway too narrow: "a" is 0.65m from "b" (minimum clearance is 1.20m).');
+      expect(v.message).toBe(
+        'Walkway too narrow: "a" is 0.65m from "b" (minimum clearance is 1.20m).',
+      );
       expect(v.suggestedFix).toBe(
         'Both tables are pinned; ask the organizer to unpin one in the table inspector.',
       );
@@ -177,8 +191,16 @@ describe('layout rules: spatial', () => {
 
   describe('FIXTURE_COLLISION', () => {
     it('reports an overlap with a solid fixture', () => {
-      const stage = fixture('stage_main', 'stage', { label: 'Keynote Stage', x: 10, y: 1.1, widthMeters: 9, heightMeters: 1.8 });
-      const [v] = evaluateLayoutRules(input({ fixtures: [stage], tables: [table('t', { x: 10, y: 2.5 })] }));
+      const stage = fixture('stage_main', 'stage', {
+        label: 'Keynote Stage',
+        x: 10,
+        y: 1.1,
+        widthMeters: 9,
+        heightMeters: 1.8,
+      });
+      const [v] = evaluateLayoutRules(
+        input({ fixtures: [stage], tables: [table('t', { x: 10, y: 2.5 })] }),
+      );
       expect(v.code).toBe('FIXTURE_COLLISION');
       expect(v.entityIds).toEqual(['t', 'stage_main']);
       expect(v.message).toBe('Table "t" overlaps fixture "stage_main" (Keynote Stage) by 0.50m.');
@@ -188,28 +210,43 @@ describe('layout rules: spatial', () => {
     it('allows a table touching a stage (gap 0) but not overlapping it', () => {
       const stage = fixture('stage', 'stage', { x: 10, y: 1, widthMeters: 8, heightMeters: 2 });
       // stage bottom = 2.0; a radius-1 table at y = 3.0 touches it exactly.
-      expect(evaluateLayoutRules(input({ fixtures: [stage], tables: [table('t', { x: 10, y: 3 })] }))).toEqual([]);
+      expect(
+        evaluateLayoutRules(input({ fixtures: [stage], tables: [table('t', { x: 10, y: 3 })] })),
+      ).toEqual([]);
       expect(
         evaluateLayoutRules(input({ fixtures: [stage], tables: [table('t', { x: 10, y: 2.9 })] })),
       ).toHaveLength(1);
     });
 
     it('requires the entrance clearance (0.80 m fails, exactly 1.50 m passes)', () => {
-      const entrance = fixture('entrance_south', 'entrance', { x: 10, y: 13.5, widthMeters: 3.6, heightMeters: 0.8 });
+      const entrance = fixture('entrance_south', 'entrance', {
+        x: 10,
+        y: 13.5,
+        widthMeters: 3.6,
+        heightMeters: 0.8,
+      });
       // entrance top = 13.1; a radius-1 table with center y gives gap = 13.1 - (y + 1)
-      const close = evaluateLayoutRules(input({ fixtures: [entrance], tables: [table('t', { x: 10, y: 11.3 })] }));
+      const close = evaluateLayoutRules(
+        input({ fixtures: [entrance], tables: [table('t', { x: 10, y: 11.3 })] }),
+      );
       expect(close).toHaveLength(1);
       expect(close[0].message).toBe(
         'Table "t" is 0.80m from entrance "entrance_south" (minimum entrance clearance is 1.50m).',
       );
-      expect(close[0].suggestedFix).toBe('Move unpinned "t" at least 0.70m away (e.g., y <= 10.60m).');
-      const exact = evaluateLayoutRules(input({ fixtures: [entrance], tables: [table('t', { x: 10, y: 10.6 })] }));
+      expect(close[0].suggestedFix).toBe(
+        'Move unpinned "t" at least 0.70m away (e.g., y <= 10.60m).',
+      );
+      const exact = evaluateLayoutRules(
+        input({ fixtures: [entrance], tables: [table('t', { x: 10, y: 10.6 })] }),
+      );
       expect(exact).toEqual([]);
     });
 
     it('uses the pinned text for a pinned table', () => {
       const bar = fixture('bar', 'bar', { x: 10, y: 7, widthMeters: 4, heightMeters: 4 });
-      const [v] = evaluateLayoutRules(input({ fixtures: [bar], tables: [table('t', { pinned: true })] }));
+      const [v] = evaluateLayoutRules(
+        input({ fixtures: [bar], tables: [table('t', { pinned: true })] }),
+      );
       expect(v.suggestedFix).toBe('Table is pinned; ask the organizer to unpin it.');
     });
 
@@ -217,7 +254,10 @@ describe('layout rules: spatial', () => {
       const f1 = fixture('f1', 'pillar', { x: 3, y: 3, widthMeters: 1, heightMeters: 1 });
       const f2 = fixture('f2', 'pillar', { x: 15, y: 3, widthMeters: 1, heightMeters: 1 });
       const result = evaluateLayoutRules(
-        input({ fixtures: [f1, f2], tables: [table('ta', { x: 3, y: 3 }), table('tb', { x: 15, y: 3 })] }),
+        input({
+          fixtures: [f1, f2],
+          tables: [table('ta', { x: 3, y: 3 }), table('tb', { x: 15, y: 3 })],
+        }),
       );
       expect(result.map((v) => v.id)).toEqual([
         'FIXTURE_COLLISION:ta+f1',
@@ -232,7 +272,11 @@ describe('layout rules: spatial', () => {
       const result = evaluateLayoutRules(
         input({
           fixtures: [pillar],
-          tables: [table('t1', { x: 10, y: 10 }), table('t2', { x: 11, y: 10 }), table('t3', { x: 0.5, y: 3 })],
+          tables: [
+            table('t1', { x: 10, y: 10 }),
+            table('t2', { x: 11, y: 10 }),
+            table('t3', { x: 0.5, y: 3 }),
+          ],
         }),
       );
       expect(result.map((v) => v.code)).toEqual([
@@ -244,7 +288,9 @@ describe('layout rules: spatial', () => {
     });
 
     it('is stable for the same input', () => {
-      const data = input({ tables: [table('a', { x: 5 }), table('b', { x: 6.5 }), table('c', { x: 19.8 })] });
+      const data = input({
+        tables: [table('a', { x: 5 }), table('b', { x: 6.5 }), table('c', { x: 19.8 })],
+      });
       expect(evaluateLayoutRules(data)).toEqual(evaluateLayoutRules(data));
     });
 
@@ -332,10 +378,15 @@ describe('layout rules: seating', () => {
     });
 
     it('says so when no table has an open seat', () => {
-      const tables = [table('table_1', { x: 4, y: 4 }), table('table_2', { x: 10, y: 4, capacity: 2 })];
+      const tables = [
+        table('table_1', { x: 4, y: 4 }),
+        table('table_2', { x: 10, y: 4, capacity: 2 }),
+      ];
       const attendees = [...seats('a', 'table_1', 7), ...seats('b', 'table_2', 2)];
       const [v] = only(evaluateLayoutRules(input({ tables, attendees })), 'OVER_CAPACITY');
-      expect(v.suggestedFix).toBe('No table has open seats; add a table with add_floor_table first.');
+      expect(v.suggestedFix).toBe(
+        'No table has open seats; add a table with add_floor_table first.',
+      );
       expect(v.quickFix).toBeUndefined();
     });
 
@@ -362,13 +413,17 @@ describe('layout rules: seating', () => {
     ];
 
     it('warns and lists open VIP tables', () => {
-      const attendees = [attendee('vip1', 'table_1', { isVip: true, firstName: 'Vera', lastName: 'Ng' })];
+      const attendees = [
+        attendee('vip1', 'table_1', { isVip: true, firstName: 'Vera', lastName: 'Ng' }),
+      ];
       const [v] = evaluateLayoutRules(input({ tables: vipTables(), attendees }));
       expect(v.code).toBe('VIP_OUTSIDE_VIP_ZONE');
       expect(v.severity).toBe('warning');
       expect(v.entityIds).toEqual(['table_1', 'vip1']);
       expect(v.message).toBe('VIP Vera Ng (vip1) is seated at "table_1", which is not a VIP zone.');
-      expect(v.suggestedFix).toBe('Seat vip1 at a VIP table with open seats: table_2 [6], table_3 [2].');
+      expect(v.suggestedFix).toBe(
+        'Seat vip1 at a VIP table with open seats: table_2 [6], table_3 [2].',
+      );
       expect(v.quickFix).toEqual({ kind: 'seat_attendee', attendeeId: 'vip1', tableId: 'table_2' });
     });
 
@@ -443,7 +498,10 @@ describe('layout rules: seating', () => {
     });
 
     it('uses the pinned text when both are pinned', () => {
-      const attendees = [attendee('a', 'table_2', { pinned: true }), attendee('b', 'table_2', { pinned: true })];
+      const attendees = [
+        attendee('a', 'table_2', { pinned: true }),
+        attendee('b', 'table_2', { pinned: true }),
+      ];
       const [v] = evaluateLayoutRules(input({ ...base(), attendees }));
       expect(v.suggestedFix).toBe('Both attendees are pinned; ask the organizer to unpin one.');
       expect(v.quickFix).toBeUndefined();
@@ -461,10 +519,14 @@ describe('layout rules: seating', () => {
 
     it('is not broken when one attendee is unassigned or they sit apart', () => {
       expect(
-        evaluateLayoutRules(input({ ...base(), attendees: [attendee('a', 'table_2'), attendee('b', null)] })),
+        evaluateLayoutRules(
+          input({ ...base(), attendees: [attendee('a', 'table_2'), attendee('b', null)] }),
+        ),
       ).toEqual([]);
       expect(
-        evaluateLayoutRules(input({ ...base(), attendees: [attendee('a', 'table_2'), attendee('b', 'table_3')] })),
+        evaluateLayoutRules(
+          input({ ...base(), attendees: [attendee('a', 'table_2'), attendee('b', 'table_3')] }),
+        ),
       ).toEqual([]);
     });
   });
@@ -483,7 +545,9 @@ describe('layout rules: seating', () => {
       expect(v.message).toBe(
         'Seat-together conflict: Elena Vance (a) at "table_1" and Marcus Chen (b) at "table_2" must share a table ("Co-authors").',
       );
-      expect(v.suggestedFix).toBe('Move unpinned b to table_1 (5 open seats) or a to table_2 (5 open seats).');
+      expect(v.suggestedFix).toBe(
+        'Move unpinned b to table_1 (5 open seats) or a to table_2 (5 open seats).',
+      );
       expect(v.quickFix).toEqual({ kind: 'seat_attendee', attendeeId: 'b', tableId: 'table_1' });
     });
 
@@ -510,7 +574,12 @@ describe('layout rules: seating', () => {
         table('table_2', { x: 10, y: 4, capacity: 2 }),
         table('table_3', { x: 16, y: 4, capacity: 6 }),
       ];
-      const attendees = [attendee('a', 'table_1'), attendee('x', 'table_1'), attendee('b', 'table_2'), attendee('y', 'table_2')];
+      const attendees = [
+        attendee('a', 'table_1'),
+        attendee('x', 'table_1'),
+        attendee('b', 'table_2'),
+        attendee('y', 'table_2'),
+      ];
       const [v] = evaluateLayoutRules(input({ tables, attendees, rules }));
       expect(v.suggestedFix).toBe(
         'Neither table has an open seat; move both attendees to a table with 2 open seats (e.g., table_3 [6]).',
@@ -525,7 +594,10 @@ describe('layout rules: seating', () => {
     });
 
     it('uses the pinned text when both attendees are pinned', () => {
-      const attendees = [attendee('a', 'table_1', { pinned: true }), attendee('b', 'table_2', { pinned: true })];
+      const attendees = [
+        attendee('a', 'table_1', { pinned: true }),
+        attendee('b', 'table_2', { pinned: true }),
+      ];
       const [v] = evaluateLayoutRules(input({ tables: grid(), attendees, rules }));
       expect(v.suggestedFix).toBe('Both attendees are pinned; ask the organizer to unpin one.');
       expect(v.quickFix).toBeUndefined();
@@ -533,7 +605,9 @@ describe('layout rules: seating', () => {
 
     it('is satisfied together and pending while one is unassigned', () => {
       const together = [attendee('a', 'table_1'), attendee('b', 'table_1')];
-      expect(evaluateLayoutRules(input({ tables: grid(), attendees: together, rules }))).toEqual([]);
+      expect(evaluateLayoutRules(input({ tables: grid(), attendees: together, rules }))).toEqual(
+        [],
+      );
       const pending = [attendee('a', 'table_1'), attendee('b', null)];
       expect(evaluateLayoutRules(input({ tables: grid(), attendees: pending, rules }))).toEqual([]);
     });
@@ -589,7 +663,9 @@ describe('layout rules: seating', () => {
       });
 
       it('skips excluded and pinned tables', () => {
-        const tables = grid().map((t) => (t.id === 'table_1' || t.id === 'table_2' ? { ...t, pinned: true } : t));
+        const tables = grid().map((t) =>
+          t.id === 'table_1' || t.id === 'table_2' ? { ...t, pinned: true } : t,
+        );
         expect(run(attendee('x', null), { tables }, ['table_3'])?.id).toBe('table_4');
       });
 
@@ -602,7 +678,9 @@ describe('layout rules: seating', () => {
       it('sends VIPs to a VIP zone and others to regular tables when possible', () => {
         const tables = grid().map((t) => (t.id === 'table_5' ? { ...t, isVipZone: true } : t));
         const attendees = seats('a', 'table_5', 3);
-        expect(run(attendee('v', null, { isVip: true }), { tables, attendees })?.id).toBe('table_5');
+        expect(run(attendee('v', null, { isVip: true }), { tables, attendees })?.id).toBe(
+          'table_5',
+        );
         expect(run(attendee('n', null), { tables, attendees })?.id).toBe('table_1');
       });
 
@@ -644,10 +722,7 @@ describe('layout rules: seating', () => {
         attendee('s2', 'table_4'),
         attendee('v1', 'table_5', { isVip: true }),
       ];
-      const rules = [
-        rule('r1', 'seat_together', 's1', 's2'),
-        rule('r2', 'keep_apart', 'k1', 'k2'),
-      ];
+      const rules = [rule('r1', 'seat_together', 's1', 's2'), rule('r2', 'keep_apart', 'k1', 'k2')];
       const codes = evaluateLayoutRules(input({ tables, attendees, rules })).map((v) => v.code);
       expect(codes).toEqual([
         'OVER_CAPACITY',
@@ -665,7 +740,13 @@ describe('layout rules: seating', () => {
 
 describe('layout rules: quick fixes', () => {
   it('moves an unpinned out-of-bounds table to the clamped center', () => {
-    const t = table('t', { shape: 'rectangular', x: 19.2, y: 0.3, widthMeters: 3, heightMeters: 1.6 });
+    const t = table('t', {
+      shape: 'rectangular',
+      x: 19.2,
+      y: 0.3,
+      widthMeters: 3,
+      heightMeters: 1.6,
+    });
     const [v] = evaluateLayoutRules(input({ tables: [t] }));
     expect(v.quickFix).toEqual({ kind: 'move_table', tableId: 't', x: 18.5, y: 0.8 });
   });
@@ -688,20 +769,29 @@ describe('layout rules: quick fixes', () => {
     );
     expect(pair[0].quickFix).toBeUndefined();
     const bar = fixture('bar', 'bar', { widthMeters: 4, heightMeters: 4 });
-    const collision = evaluateLayoutRules(input({ fixtures: [bar], tables: [table('t', { pinned: true })] }));
+    const collision = evaluateLayoutRules(
+      input({ fixtures: [bar], tables: [table('t', { pinned: true })] }),
+    );
     expect(collision[0].quickFix).toBeUndefined();
   });
 
   it('moves a table clear of a fixture', () => {
     const stage = fixture('stage', 'stage', { x: 10, y: 1.1, widthMeters: 9, heightMeters: 1.8 });
-    const [v] = evaluateLayoutRules(input({ fixtures: [stage], tables: [table('t', { x: 10, y: 2.5 })] }));
+    const [v] = evaluateLayoutRules(
+      input({ fixtures: [stage], tables: [table('t', { x: 10, y: 2.5 })] }),
+    );
     expect(v.quickFix).toEqual({ kind: 'move_table', tableId: 't', x: 10, y: 3 });
   });
 
   it('always lands move_table fixes inside the legal center range', () => {
     const venue = VENUE;
     const stage = fixture('stage', 'stage', { x: 10, y: 1.1, widthMeters: 9, heightMeters: 1.8 });
-    const entrance = fixture('door', 'entrance', { x: 10, y: 13.5, widthMeters: 3.6, heightMeters: 0.8 });
+    const entrance = fixture('door', 'entrance', {
+      x: 10,
+      y: 13.5,
+      widthMeters: 3.6,
+      heightMeters: 0.8,
+    });
     const tables = [
       table('a', { x: 3, y: 3 }),
       table('b', { x: 4.5, y: 3 }),
@@ -727,7 +817,11 @@ describe('layout rules: quick fixes', () => {
 
   it('relocates the highest-id unpinned attendee for an over-capacity table', () => {
     const tables = grid();
-    const attendees = [...seats('a', 'table_1', 5, { pinned: true }), attendee('b1', 'table_1'), attendee('b2', 'table_1')];
+    const attendees = [
+      ...seats('a', 'table_1', 5, { pinned: true }),
+      attendee('b1', 'table_1'),
+      attendee('b2', 'table_1'),
+    ];
     const [v] = only(evaluateLayoutRules(input({ tables, attendees })), 'OVER_CAPACITY');
     expect(v.quickFix).toEqual({ kind: 'seat_attendee', attendeeId: 'b2', tableId: 'table_2' });
   });
@@ -746,7 +840,19 @@ describe('layout rules: summit gala shaped input', () => {
     w: number,
     h: number,
     over: Partial<TableNode> = {},
-  ): TableNode => ({ id, label: id, shape, x, y, widthMeters: w, heightMeters: h, capacity: 6, isVipZone: false, pinned: false, ...over });
+  ): TableNode => ({
+    id,
+    label: id,
+    shape,
+    x,
+    y,
+    widthMeters: w,
+    heightMeters: h,
+    capacity: 6,
+    isVipZone: false,
+    pinned: false,
+    ...over,
+  });
 
   const tables = [
     T('table_1', 'round', 7, 4.4, 2.2, 2.2, { isVipZone: true, pinned: true }),
@@ -756,8 +862,22 @@ describe('layout rules: summit gala shaped input', () => {
     T('table_5', 'round', 14.65, 7.8, 2, 2),
     T('table_6', 'round', 4.5, 11, 2, 2),
   ];
-  const F = (id: string, kind: FixtureNode['kind'], label: string, x: number, y: number, w: number, h: number): FixtureNode => ({
-    id, kind, label, x, y, widthMeters: w, heightMeters: h,
+  const F = (
+    id: string,
+    kind: FixtureNode['kind'],
+    label: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): FixtureNode => ({
+    id,
+    kind,
+    label,
+    x,
+    y,
+    widthMeters: w,
+    heightMeters: h,
   });
   const fixtures = [
     F('stage_main', 'stage', 'Keynote Stage', 10, 1.1, 9, 1.8),
@@ -765,8 +885,13 @@ describe('layout rules: summit gala shaped input', () => {
     F('entrance_south', 'entrance', 'Grand Entrance', 10, 13.5, 3.6, 0.8),
     F('pillar_east', 'pillar', 'Structural Column', 18.6, 7, 0.8, 0.8),
   ];
-  const A = (id: string, first: string, last: string, tableId: string | null, over: Partial<Attendee> = {}) =>
-    attendee(id, tableId, { firstName: first, lastName: last, ...over });
+  const A = (
+    id: string,
+    first: string,
+    last: string,
+    tableId: string | null,
+    over: Partial<Attendee> = {},
+  ) => attendee(id, tableId, { firstName: first, lastName: last, ...over });
   const attendees = [
     A('att_01', 'Amara', 'Okafor', 'table_1', { isVip: true, pinned: true }),
     A('att_02', 'Kenji', 'Watanabe', 'table_1', { isVip: true, pinned: true }),
@@ -808,7 +933,8 @@ describe('layout rules: summit gala shaped input', () => {
         code: 'INSUFFICIENT_WALKWAY',
         severity: 'error',
         entityIds: ['table_5', 'table_4'],
-        message: 'Walkway too narrow: "table_5" is 0.65m from "table_4" (minimum clearance is 1.20m).',
+        message:
+          'Walkway too narrow: "table_5" is 0.65m from "table_4" (minimum clearance is 1.20m).',
         suggestedFix: 'Move unpinned "table_5" at least 0.55m farther away (e.g., x >= 15.20m).',
       },
       {
@@ -837,7 +963,8 @@ describe('layout rules: summit gala shaped input', () => {
         entityIds: ['table_3', 'table_4', 'att_14', 'att_15'],
         message:
           'Seat-together conflict: Elena Vance (att_14) at "table_3" and Marcus Chen (att_15) at "table_4" must share a table ("Co-authors").',
-        suggestedFix: 'Move unpinned att_15 to table_3 (3 open seats) or att_14 to table_4 (3 open seats).',
+        suggestedFix:
+          'Move unpinned att_15 to table_3 (3 open seats) or att_14 to table_4 (3 open seats).',
       },
     ]);
     expect(issues.map((v) => v.quickFix)).toEqual([
@@ -855,9 +982,19 @@ describe('layout rules: summit gala shaped input', () => {
       expect(first).toBeDefined();
       const fix = first.quickFix;
       if (fix?.kind === 'move_table') {
-        state = { ...state, tables: state.tables.map((t) => (t.id === fix.tableId ? { ...t, x: fix.x, y: fix.y } : t)) };
+        state = {
+          ...state,
+          tables: state.tables.map((t) =>
+            t.id === fix.tableId ? { ...t, x: fix.x, y: fix.y } : t,
+          ),
+        };
       } else if (fix?.kind === 'seat_attendee') {
-        state = { ...state, attendees: state.attendees.map((a) => (a.id === fix.attendeeId ? { ...a, tableId: fix.tableId } : a)) };
+        state = {
+          ...state,
+          attendees: state.attendees.map((a) =>
+            a.id === fix.attendeeId ? { ...a, tableId: fix.tableId } : a,
+          ),
+        };
       } else {
         throw new Error('expected a quick fix');
       }

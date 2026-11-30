@@ -53,7 +53,8 @@ const SEED_ISSUES = [
     entityIds: ['table_3', 'table_4', 'att_14', 'att_15'],
     message:
       'Seat-together conflict: Elena Vance (att_14) at "table_3" and Marcus Chen (att_15) at "table_4" must share a table ("Co-authors").',
-    suggestedFix: 'Move unpinned att_15 to table_3 (3 open seats) or att_14 to table_4 (3 open seats).',
+    suggestedFix:
+      'Move unpinned att_15 to table_3 (3 open seats) or att_14 to table_4 (3 open seats).',
   },
 ] as const;
 
@@ -103,7 +104,8 @@ function setup(options: SetupOptions = {}) {
     floorPlan: TestBed.inject(FloorPlanStore),
     roster: TestBed.inject(AttendeeStore),
     analysis: TestBed.inject(LayoutAnalysis),
-    call: (name: string, args: unknown, client?: Partial<FakeToolClient>) => context.invoke(name, args, client),
+    call: (name: string, args: unknown, client?: Partial<FakeToolClient>) =>
+      context.invoke(name, args, client),
   };
 }
 
@@ -129,15 +131,28 @@ describe('app-wide tools: registration', () => {
     const { context } = setup();
 
     expect(APP_TOOLS).toHaveLength(3);
-    expect(context.names()).toEqual(['check_layout_rules', 'inspect_venue_state', 'switch_studio_view']);
+    expect(context.names()).toEqual([
+      'check_layout_rules',
+      'inspect_venue_state',
+      'switch_studio_view',
+    ]);
   });
 
   it('publishes annotations from the catalog and an outputSchema with the guard envelope', () => {
     const { context } = setup();
 
-    expect(context.tool('inspect_venue_state')?.annotations).toEqual({ readOnlyHint: true, consequentialHint: false });
-    expect(context.tool('check_layout_rules')?.annotations).toEqual({ readOnlyHint: true, consequentialHint: false });
-    expect(context.tool('switch_studio_view')?.annotations).toEqual({ readOnlyHint: false, consequentialHint: false });
+    expect(context.tool('inspect_venue_state')?.annotations).toEqual({
+      readOnlyHint: true,
+      consequentialHint: false,
+    });
+    expect(context.tool('check_layout_rules')?.annotations).toEqual({
+      readOnlyHint: true,
+      consequentialHint: false,
+    });
+    expect(context.tool('switch_studio_view')?.annotations).toEqual({
+      readOnlyHint: false,
+      consequentialHint: false,
+    });
     for (const name of context.names()) {
       const { outputSchema } = context.tool(name) ?? {};
       expect((outputSchema as { anyOf: unknown[] }).anyOf).toHaveLength(2);
@@ -190,7 +205,9 @@ describe('inspect_venue_state', () => {
       unassignedCount: 3,
       issueCount: 4,
     });
-    const { tables } = out as { tables: Array<{ id: string; occupied: number; capacity: number; pinned: boolean }> };
+    const { tables } = out as {
+      tables: Array<{ id: string; occupied: number; capacity: number; pinned: boolean }>;
+    };
     expect(tables).toHaveLength(6);
     expect(tables[0]).toMatchObject({ id: 'table_1', occupied: 7, capacity: 6, pinned: true });
     expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);
@@ -263,7 +280,10 @@ describe('inspect_venue_state', () => {
     expect(out.omittedTableCount).toBeGreaterThan(0);
     expect(out.tables.length + (out.omittedTableCount ?? 0)).toBe(12);
     expect(out.tables.map((table) => table.id)).toEqual(
-      floorPlan.tables().slice(0, out.tables.length).map((table) => table.id),
+      floorPlan
+        .tables()
+        .slice(0, out.tables.length)
+        .map((table) => table.id),
     );
   });
 
@@ -285,8 +305,16 @@ describe('inspect_venue_state', () => {
     await call('inspect_venue_state', {}, { [VG_INVOCATION_SOURCE]: 'dev_simulator' });
 
     const [simulated, external] = acl.audit();
-    expect(external).toMatchObject({ toolName: 'inspect_venue_state', source: 'external_agent', outcome: 'SUCCESS' });
-    expect(simulated).toMatchObject({ toolName: 'inspect_venue_state', source: 'dev_simulator', outcome: 'SUCCESS' });
+    expect(external).toMatchObject({
+      toolName: 'inspect_venue_state',
+      source: 'external_agent',
+      outcome: 'SUCCESS',
+    });
+    expect(simulated).toMatchObject({
+      toolName: 'inspect_venue_state',
+      source: 'dev_simulator',
+      outcome: 'SUCCESS',
+    });
   });
 });
 
@@ -296,7 +324,12 @@ describe('check_layout_rules', () => {
 
     const out = await call('check_layout_rules', {});
 
-    expect(out).toEqual({ isClear: false, issueCount: 4, summary: SEED_SUMMARY, issues: SEED_ISSUES });
+    expect(out).toEqual({
+      isClear: false,
+      issueCount: 4,
+      summary: SEED_SUMMARY,
+      issues: SEED_ISSUES,
+    });
     expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);
     expect(JSON.stringify(out)).not.toContain('quickFix');
     expect(JSON.stringify(out)).not.toContain('"id"');
@@ -306,7 +339,10 @@ describe('check_layout_rules', () => {
     const { call } = setup();
 
     for (const severity of ['all', 'error']) {
-      expect(await call('check_layout_rules', { severity })).toMatchObject({ issueCount: 4, issues: SEED_ISSUES });
+      expect(await call('check_layout_rules', { severity })).toMatchObject({
+        issueCount: 4,
+        issues: SEED_ISSUES,
+      });
     }
   });
 
@@ -345,7 +381,9 @@ describe('check_layout_rules', () => {
   it('drops issues from the end to fit the budget and keeps the full count', async () => {
     const { call, floorPlan, analysis } = setup();
     // Twelve tables on top of each other: dozens of overlap errors.
-    floorPlan.setTables(Array.from({ length: 12 }, (_, i) => ({ ...extraTable(i + 1), x: 10, y: 7 })));
+    floorPlan.setTables(
+      Array.from({ length: 12 }, (_, i) => ({ ...extraTable(i + 1), x: 10, y: 7 })),
+    );
     const all = analysis.issues();
     expect(all.length).toBeGreaterThan(20);
 
@@ -359,7 +397,11 @@ describe('check_layout_rules', () => {
     expect(out.issueCount).toBe(all.length);
     expect(out.issues.length).toBeGreaterThan(0);
     expect(out.issues.length).toBeLessThan(all.length);
-    expect(out.summary.endsWith(` Showing ${out.issues.length} of ${all.length}; call again with severity "error".`)).toBe(true);
+    expect(
+      out.summary.endsWith(
+        ` Showing ${out.issues.length} of ${all.length}; call again with severity "error".`,
+      ),
+    ).toBe(true);
     expect(out.issues.map((issue) => issue.entityIds)).toEqual(
       all.slice(0, out.issues.length).map((issue) => issue.entityIds),
     );
@@ -368,11 +410,17 @@ describe('check_layout_rules', () => {
   it('drops warnings before errors when the budget is exceeded', async () => {
     const { call, floorPlan, roster, analysis } = setup();
     // Fix the walkway error, then make every guest at a non-VIP table a VIP: many warnings.
-    const moved = floorPlan.tables().map((table) => (table.id === 'table_5' ? { ...table, x: 15.2 } : table));
+    const moved = floorPlan
+      .tables()
+      .map((table) => (table.id === 'table_5' ? { ...table, x: 15.2 } : table));
     floorPlan.setTables(moved);
     const vipTables = new Set(moved.filter((table) => table.isVipZone).map((table) => table.id));
     roster.setAttendees(
-      roster.attendees().map((a: Attendee) => (a.tableId !== null && !vipTables.has(a.tableId) ? { ...a, isVip: true } : a)),
+      roster
+        .attendees()
+        .map((a: Attendee) =>
+          a.tableId !== null && !vipTables.has(a.tableId) ? { ...a, isVip: true } : a,
+        ),
     );
     const all = analysis.issues();
     const errors = all.filter((issue) => issue.severity === 'error');
@@ -400,10 +448,14 @@ describe('check_layout_rules', () => {
   it('rejects an unknown severity and an unknown property with guidance', async () => {
     const { call } = setup();
 
-    expect(GuardRejectionSchema.parse(await call('check_layout_rules', { severity: 'critical' }))).toMatchObject({
+    expect(
+      GuardRejectionSchema.parse(await call('check_layout_rules', { severity: 'critical' })),
+    ).toMatchObject({
       outcome: 'VALIDATION_ERROR',
     });
-    expect(GuardRejectionSchema.parse(await call('check_layout_rules', { injected: true }))).toMatchObject({
+    expect(
+      GuardRejectionSchema.parse(await call('check_layout_rules', { injected: true })),
+    ).toMatchObject({
       outcome: 'VALIDATION_ERROR',
       fieldErrors: ['injected: unknown property; allowed properties are severity.'],
     });
@@ -414,16 +466,24 @@ describe('switch_studio_view', () => {
   it('navigates, waits for the view tools, and lists the tools the bridge reports', async () => {
     const { call, router, bridge } = setup({
       url: '/studio',
-      registered: ['inspect_venue_state', 'query_attendees', 'define_pairing_rule', 'enroll_attendee'],
+      registered: [
+        'inspect_venue_state',
+        'query_attendees',
+        'define_pairing_rule',
+        'enroll_attendee',
+      ],
     });
 
     const out = await call('switch_studio_view', { view: 'attendees' });
 
     expect(router.navigate).toHaveBeenCalledTimes(1);
     expect(router.navigate).toHaveBeenCalledWith(['/', 'attendees']);
-    expect(bridge.waitForTools).toHaveBeenCalledWith(['query_attendees', 'define_pairing_rule', 'enroll_attendee'], {
-      timeoutMs: VIEW_SETTLE_TIMEOUT_MS,
-    });
+    expect(bridge.waitForTools).toHaveBeenCalledWith(
+      ['query_attendees', 'define_pairing_rule', 'enroll_attendee'],
+      {
+        timeoutMs: VIEW_SETTLE_TIMEOUT_MS,
+      },
+    );
     expect(VIEW_SETTLE_TIMEOUT_MS).toBe(1_500);
     expect(out).toEqual({
       activeView: 'attendees',
@@ -434,7 +494,9 @@ describe('switch_studio_view', () => {
   it('waits for navigation to finish before it waits for the tools', async () => {
     const { call, router, bridge } = setup();
     let finishNavigation: (arrived: boolean) => void = () => undefined;
-    router.navigate.mockImplementation(() => new Promise<boolean>((resolve) => (finishNavigation = resolve)));
+    router.navigate.mockImplementation(
+      () => new Promise<boolean>((resolve) => (finishNavigation = resolve)),
+    );
 
     const pending = call('switch_studio_view', { view: 'studio' });
     await Promise.resolve();
@@ -452,7 +514,10 @@ describe('switch_studio_view', () => {
 
     const out = await call('switch_studio_view', { view: 'studio' });
 
-    expect(out).toEqual({ activeView: 'studio', availableRouteTools: ['reposition_table', 'seat_attendee'] });
+    expect(out).toEqual({
+      activeView: 'studio',
+      availableRouteTools: ['reposition_table', 'seat_attendee'],
+    });
   });
 
   it('lists no route tools for the controls view', async () => {
