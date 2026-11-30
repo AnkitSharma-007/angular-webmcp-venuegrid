@@ -6,7 +6,9 @@ import {
 } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, model, signal } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TIER_LABEL, TIER_RANK } from '../../core/domain/access-policy';
@@ -14,11 +16,15 @@ import { AccessControlStore } from '../../core/state/access-control-store';
 import { DEFAULT_POLICY_DURATION_MS } from '../../core/state/seed-scenario';
 import { FloorPlanStore } from '../../core/state/floor-plan-store';
 import { LayoutAnalysis } from '../../core/state/layout-analysis';
+import { StudioCommands } from '../../core/state/studio-commands';
 import { ThemePreference } from '../../core/state/theme-preference';
 import { TOOL_CATALOG } from '../../core/webmcp/tool-catalog';
 import { WebMcpBridge } from '../../core/webmcp/webmcp-bridge';
 import type { WebMcpMode } from '../../core/webmcp/webmcp-runtime';
 import { BrandMark } from '../brand-mark/brand-mark';
+import { openGettingStarted } from '../getting-started/getting-started';
+import { openShortcutSheet } from '../shortcut-sheet/shortcut-sheet';
+import { openResetConfirm } from './reset-confirm/reset-confirm';
 
 /** One row in a Policy Popover list. */
 interface PolicyLine {
@@ -49,6 +55,9 @@ const WEBMCP_TOOLTIP: Readonly<Record<WebMcpMode, string>> = {
     CdkTrapFocus,
     MatIcon,
     MatIconButton,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     MatTooltip,
     RouterLink,
     RouterLinkActive,
@@ -64,6 +73,8 @@ export class StudioHud {
   private readonly acl = inject(AccessControlStore);
   private readonly bridge = inject(WebMcpBridge);
   private readonly themePreference = inject(ThemePreference);
+  private readonly commands = inject(StudioCommands);
+  private readonly dialog = inject(MatDialog);
 
   /** Whether the WebMCP Inspector side panel is open. Bound two-way by the app shell. */
   readonly inspectorOpen = model(false);
@@ -180,6 +191,25 @@ export class StudioHud {
 
   protected toggleTheme(): void {
     this.themePreference.toggle();
+  }
+
+  // Help ---------------------------------------------------------------------------------------
+
+  protected showGettingStarted(): void {
+    openGettingStarted(this.dialog);
+  }
+
+  protected showShortcuts(): void {
+    openShortcutSheet(this.dialog);
+  }
+
+  /** Asks first; only a confirmed reset replaces the floor plan (the policy and audit log stay). */
+  protected resetScenario(): void {
+    openResetConfirm(this.dialog)
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed === true) this.commands.restoreSeed('human');
+      });
   }
 
   protected toggleInspector(): void {

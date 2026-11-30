@@ -1,0 +1,74 @@
+<header class="head">
+  <span class="vg-eyebrow">Getting started</span>
+  <h2 mat-dialog-title class="title vg-display">Welcome to VenueGrid Studio</h2>
+  <p class="subtitle">Plan the Summit Gala floor with your hands, an AI agent, or both.</p>
+</header>
+
+<mat-dialog-content class="body">
+  <ol class="steps">
+    <li class="step">
+      <span class="step-number" aria-hidden="true">1</span>
+      <div>
+        <h3 class="step-title">Shape the floor</h3>
+        <p class="step-text">
+          Drag tables to move them. Hold Shift for 5 cm precision. Pinned tables stay put.
+        </p>
+      </div>
+    </li>
+    <li class="step is-agent">
+      <span class="step-number" aria-hidden="true">2</span>
+      <div>
+        <h3 class="step-title">Bring an agent</h3>
+        <p class="runtime">
+          <span
+            class="dot"
+            [class.is-native]="mode() === 'native'"
+            [class.is-polyfill]="mode() === 'polyfill'"
+            [class.is-unavailable]="mode() === 'unavailable'"
+            aria-hidden="true"
+          ></span>
+          <span class="runtime-label">{{ agentStep().status }}</span>
+        </p>
+        <p class="step-text agent-guidance">{{ agentStep().guidance }}</p>
+      </div>
+    </li>
+    <li class="step">
+      <span class="step-number" aria-hidden="true">3</span>
+      <div>
+        <h3 class="step-title">Stay in charge</h3>
+        <p class="step-text">
+          The session policy limits what agents may do, bulk changes wait for your approval, and
+          Revoke stops everything instantly.
+        </p>
+      </div>
+    </li>
+  </ol>
+
+  <section class="prompts" aria-labelledby="vg-starter-prompts">
+    <h3 id="vg-starter-prompts" class="vg-eyebrow">Starter prompts</h3>
+    <ul class="prompt-list">
+      @for (prompt of prompts; track prompt; let index = $index) {
+        <li class="prompt">
+          <span class="prompt-text">{{ prompt }}</span>
+          <button
+            type="button"
+            class="copy"
+            [class.is-copied]="copied()?.index === index && copied()?.ok"
+            [attr.aria-label]="'Copy prompt: ' + prompt"
+            (click)="copyPrompt(index)"
+          >
+            {{ copyLabel(index) }}
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+</mat-dialog-content>
+
+<mat-dialog-actions class="footer">
+  <label class="remember">
+    <input type="checkbox" [checked]="dontShowAgain()" (change)="setDontShowAgain($event)" />
+    <span>Don't show this again</span>
+  </label>
+  <button type="button" class="start" (click)="start()">Start designing</button>
+</mat-dialog-actions>

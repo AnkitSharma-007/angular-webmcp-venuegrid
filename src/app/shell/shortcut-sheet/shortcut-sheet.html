@@ -1,0 +1,30 @@
+<header class="head">
+  <span class="vg-eyebrow">Keyboard</span>
+  <h2 mat-dialog-title class="title vg-display">Keyboard shortcuts</h2>
+</header>
+
+<mat-dialog-content class="body">
+  @for (section of sections(); track section.label) {
+    <section class="section" [attr.aria-label]="section.label">
+      <h3 class="vg-eyebrow">{{ section.label }}</h3>
+      <ul class="rows">
+        @for (row of section.rows; track row.id) {
+          <li class="row">
+            <span class="label">{{ row.label }}</span>
+            <span class="caps">
+              @for (cap of row.caps; track $index) {
+                <kbd class="cap vg-mono">{{ cap }}</kbd>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    <p class="empty">No shortcuts are available right now.</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions class="footer">
+  <button type="button" class="close" mat-dialog-close>Close</button>
+</mat-dialog-actions>

@@ -109,3 +109,6 @@ export const UiPrefsSchema = z.strictObject({
 
 /** `venuegrid.v1.theme`: the chosen color theme. */
 export const ThemeSchema = z.enum(['light', 'dark']);
+
+/** `venuegrid.v1.onboarding`: when the Getting Started guide was dismissed (absent: show it). */
+export const OnboardingSchema = z.object({ dismissedAt: z.number().nullable() });

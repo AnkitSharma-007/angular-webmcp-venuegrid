@@ -139,6 +139,23 @@
     <button
       mat-icon-button
       type="button"
+      class="help-button"
+      aria-label="Help"
+      [matMenuTriggerFor]="helpMenu"
+    >
+      <mat-icon>help</mat-icon>
+    </button>
+    <mat-menu #helpMenu="matMenu" xPosition="before">
+      <button mat-menu-item type="button" (click)="showGettingStarted()">Getting started</button>
+      <button mat-menu-item type="button" (click)="showShortcuts()">
+        <span class="menu-row">Keyboard shortcuts <kbd class="menu-key vg-mono">?</kbd></span>
+      </button>
+      <button mat-menu-item type="button" (click)="resetScenario()">Reset scenario…</button>
+    </mat-menu>
+
+    <button
+      mat-icon-button
+      type="button"
       class="theme-button"
       [attr.aria-label]="isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
       (click)="toggleTheme()"

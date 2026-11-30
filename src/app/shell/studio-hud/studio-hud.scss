@@ -176,8 +176,23 @@
   }
 }
 
-.theme-button {
+.theme-button,
+.help-button {
   color: var(--vg-ink-muted);
+}
+
+.menu-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vg-space-3);
+}
+
+.menu-key {
+  padding: 0 var(--vg-space-2);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-sm);
+  background: var(--vg-surface-muted);
+  font-size: 12px;
 }
 
 // Policy Popover (rendered in the CDK overlay container; styles stay scoped to this component).

@@ -1,0 +1,184 @@
+:host {
+  display: block;
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+}
+
+.head {
+  padding: var(--vg-space-5) var(--vg-space-6) 0;
+}
+
+.title {
+  margin: var(--vg-space-1) 0 0;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.subtitle {
+  margin: var(--vg-space-2) 0 0;
+  color: var(--vg-ink-muted);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-5);
+  padding-top: var(--vg-space-4);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vg-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-2);
+  padding: var(--vg-space-4);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-md);
+  background: var(--vg-surface-muted);
+}
+
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--vg-cobalt);
+  color: var(--vg-on-cobalt);
+  font: 600 13px/1 var(--vg-font-display);
+}
+
+// The agent step carries the agent color, so people learn that teal means "agent".
+.is-agent .step-number {
+  background: var(--vg-agent);
+  color: var(--vg-on-cobalt);
+}
+
+.step-title {
+  margin: 0;
+  font: 600 15px/1.3 var(--vg-font-display);
+}
+
+.step-text {
+  margin: var(--vg-space-1) 0 0;
+  color: var(--vg-ink-muted);
+  font-size: 13px;
+}
+
+.runtime {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vg-space-2);
+  margin: var(--vg-space-1) 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vg-agent-ink);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vg-ink-muted);
+
+  &.is-native {
+    background: var(--vg-emerald);
+  }
+
+  &.is-polyfill {
+    background: var(--vg-agent);
+  }
+
+  &.is-unavailable {
+    background: var(--vg-vermilion);
+  }
+}
+
+.prompt-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-2);
+  margin: var(--vg-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vg-space-3);
+  padding: var(--vg-space-2) var(--vg-space-3);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-md);
+  background: var(--vg-surface);
+}
+
+.prompt-text {
+  font-size: 13px;
+}
+
+.copy {
+  flex: none;
+  padding: 2px var(--vg-space-3);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+  font: 500 12px/1.6 var(--vg-font-ui);
+  cursor: pointer;
+  transition: background-color var(--vg-dur-fast) var(--vg-ease-standard);
+
+  &:hover {
+    background: var(--vg-surface-muted);
+  }
+
+  &.is-copied {
+    border-color: var(--vg-emerald);
+    background: var(--vg-emerald-soft);
+    color: var(--vg-emerald);
+  }
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--vg-space-3) var(--vg-space-6) var(--vg-space-5);
+}
+
+.remember {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vg-space-2);
+  color: var(--vg-ink-muted);
+  font-size: 13px;
+  cursor: pointer;
+
+  input {
+    accent-color: var(--vg-cobalt);
+  }
+}
+
+.start {
+  padding: var(--vg-space-2) var(--vg-space-5);
+  border: 0;
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-cobalt);
+  color: var(--vg-on-cobalt);
+  font: 600 14px/1.4 var(--vg-font-ui);
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+}

@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -10,8 +11,10 @@ import { AccessControlStore } from '../../core/state/access-control-store';
 import { CLOCK } from '../../core/state/clock';
 import { FloorPlanStore } from '../../core/state/floor-plan-store';
 import { LayoutAnalysis } from '../../core/state/layout-analysis';
+import { StudioCommands } from '../../core/state/studio-commands';
 import { WebMcpBridge } from '../../core/webmcp/webmcp-bridge';
 import type { WebMcpMode } from '../../core/webmcp/webmcp-runtime';
+import { RESET_CONFIRM_TEXT } from './reset-confirm/reset-confirm';
 import { StudioHud } from './studio-hud';
 
 describe('StudioHud', () => {
@@ -55,6 +58,7 @@ describe('StudioHud', () => {
   }
 
   afterEach(() => {
+    TestBed.inject(MatDialog).closeAll();
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.style.removeProperty('color-scheme');
     document.documentElement.classList.remove('vg-theme-switching');
@@ -292,6 +296,125 @@ describe('StudioHud', () => {
       await fixture.whenStable();
       expect(document.documentElement.dataset['theme']).toBe('dark');
       expect(toggle.getAttribute('aria-label')).toBe('Switch to light theme');
+    });
+  });
+
+  describe('help menu', () => {
+    const items = (): HTMLButtonElement[] =>
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item'));
+    const item = (label: string): HTMLButtonElement => {
+      const found = items().find((candidate) => text(candidate).startsWith(label));
+      if (!found) throw new Error(`No menu item starts with ${label}`);
+      return found;
+    };
+
+    async function openMenu(): Promise<void> {
+      button('.help-button').click();
+      TestBed.tick();
+      await fixture.whenStable();
+    }
+
+    async function settleDialog(): Promise<void> {
+      TestBed.tick();
+      await fixture.whenStable();
+      TestBed.tick();
+    }
+
+    it('offers getting started, keyboard shortcuts and reset', async () => {
+      await setup();
+      expect(button('.help-button').getAttribute('aria-label')).toBe('Help');
+      await openMenu();
+      expect(items().map((entry) => text(entry))).toEqual([
+        'Getting started',
+        'Keyboard shortcuts ?',
+        'Reset scenario…',
+      ]);
+    });
+
+    it('opens the Getting Started guide again, even after it was dismissed', async () => {
+      await setup();
+      await openMenu();
+      item('Getting started').click();
+      await settleDialog();
+
+      expect(document.body.querySelectorAll('vg-getting-started')).toHaveLength(1);
+      expect(text(document.body.querySelector('.title'))).toBe('Welcome to VenueGrid Studio');
+    });
+
+    it('opens the shortcut sheet', async () => {
+      await setup();
+      await openMenu();
+      item('Keyboard shortcuts').click();
+      await settleDialog();
+
+      expect(document.body.querySelectorAll('vg-shortcut-sheet')).toHaveLength(1);
+    });
+
+    describe('Reset scenario…', () => {
+      /** Applies the seed's first quick fix, so the layout differs from the seed. */
+      function changeLayout(): { analysis: LayoutAnalysis; commands: StudioCommands } {
+        const analysis = TestBed.inject(LayoutAnalysis);
+        const commands = TestBed.inject(StudioCommands);
+        const fix = analysis.issues().find((issue) => issue.quickFix)?.quickFix;
+        if (!fix) throw new Error('The seed has no quick fix');
+        commands.applyQuickFix(fix, 'human');
+        TestBed.tick();
+        return { analysis, commands };
+      }
+
+      async function askToReset(): Promise<void> {
+        await openMenu();
+        item('Reset scenario').click();
+        await settleDialog();
+      }
+
+      it('asks first, with the exact warning text', async () => {
+        await setup();
+        const { analysis } = changeLayout();
+        const changed = analysis.issueCount();
+
+        await askToReset();
+        expect(text(document.body.querySelector('vg-reset-confirm .text'))).toBe(
+          'Restore Summit Gala 2026? This replaces the floor plan and seating. Your access policy and audit log are kept.',
+        );
+        expect(RESET_CONFIRM_TEXT).toBe(text(document.body.querySelector('.text')));
+        expect(analysis.issueCount()).toBe(changed);
+      });
+
+      it('restores the seed when confirmed', async () => {
+        await setup();
+        const { analysis } = changeLayout();
+        expect(analysis.issueCount()).toBeLessThan(4);
+
+        await askToReset();
+        const closed = TestBed.inject(MatDialog).openDialogs[0].afterClosed().toPromise();
+        const confirm = Array.from(
+          document.body.querySelectorAll<HTMLButtonElement>('.action'),
+        ).find((entry) => text(entry) === 'Restore scenario');
+        confirm?.click();
+        await closed;
+        TestBed.tick();
+
+        expect(analysis.issueCount()).toBe(4);
+        expect(text(button('.health-pill'))).toBe('4 Rule Issues');
+      });
+
+      it('changes nothing when cancelled', async () => {
+        await setup();
+        const { analysis } = changeLayout();
+        const changed = analysis.issueCount();
+
+        await askToReset();
+        const closed = TestBed.inject(MatDialog).openDialogs[0].afterClosed().toPromise();
+        const cancel = Array.from(
+          document.body.querySelectorAll<HTMLButtonElement>('.action'),
+        ).find((entry) => text(entry) === 'Cancel');
+        cancel?.click();
+        await closed;
+        TestBed.tick();
+
+        expect(analysis.issueCount()).toBe(changed);
+      });
     });
   });
 });
