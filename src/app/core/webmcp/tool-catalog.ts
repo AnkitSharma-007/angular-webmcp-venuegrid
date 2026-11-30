@@ -216,6 +216,12 @@ export function catalogEntry(name: VgToolName): ToolCatalogEntry {
   return entry;
 }
 
+/** The WebMCP annotations of a tool, set exactly from the catalog's `readOnly` and `consequential` columns. */
+export function toolAnnotations(name: VgToolName): { readOnlyHint: boolean; consequentialHint: boolean } {
+  const { readOnly, consequential } = catalogEntry(name);
+  return { readOnlyHint: readOnly, consequentialHint: consequential };
+}
+
 /** Names of the tools a view registers itself (route tools and its Signal Form). */
 export function routeToolsFor(view: StudioView): string[] {
   return TOOL_CATALOG.filter(

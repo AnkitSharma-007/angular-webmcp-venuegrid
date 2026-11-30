@@ -3,13 +3,18 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideExperimentalWebMcpForms } from '@angular/forms/signals';
+import { provideRouter, withAutoCleanupInjectors, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
+import { provideAppWebMcpTools } from './core/webmcp/app-tools';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    // Leaving a route destroys its injector, which also unregisters the tools it declared.
+    provideRouter(routes, withAutoCleanupInjectors(), withComponentInputBinding()),
+    provideAppWebMcpTools(),
+    provideExperimentalWebMcpForms(),
   ],
 };
