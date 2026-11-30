@@ -173,6 +173,21 @@
       }
     </g>
 
+    <!-- Layer 4: clearance rings (toggle) -->
+    @if (showClearances()) {
+      <g class="vg-layer-clearance">
+        @for (ring of clearanceRings(); track ring.key) {
+          <g
+            class="vg-clearance-ring"
+            [attr.data-ring-for]="ring.key"
+            [attr.transform]="ring.transform"
+          >
+            <ng-container *ngTemplateOutlet="shape; context: { $implicit: ring.outline }" />
+          </g>
+        }
+      </g>
+    }
+
     <!-- Layer 5: tables -->
     <g class="vg-layer-tables">
       @for (t of tableViews(); track t.id) {
@@ -259,6 +274,77 @@
       }
     </g>
 
+    <!-- Layer 7: walkway dimensions, conflict rings and error outlines -->
+    @if (hasViolationArt()) {
+      <g class="vg-layer-violations">
+        @for (box of violationArt().errorBoxes; track box.key) {
+          <rect
+            class="vg-error-outline"
+            [attr.x]="box.x"
+            [attr.y]="box.y"
+            [attr.width]="box.width"
+            [attr.height]="box.height"
+          />
+        }
+        @for (out of violationArt().errorOutlines; track out.key) {
+          <g class="vg-error-outline" [attr.transform]="out.transform">
+            <ng-container *ngTemplateOutlet="shape; context: { $implicit: out.outline }" />
+          </g>
+        }
+        @for (ring of violationArt().conflictRings; track ring.key) {
+          <g
+            class="vg-conflict-ring"
+            [attr.data-ring-for]="ring.key"
+            [attr.transform]="ring.transform"
+          >
+            <ng-container *ngTemplateOutlet="shape; context: { $implicit: ring.outline }" />
+          </g>
+        }
+        @for (dim of violationArt().dimensions; track dim.key) {
+          <g class="vg-dimension">
+            <line
+              class="vg-dimension-line"
+              [attr.x1]="dim.x1"
+              [attr.y1]="dim.y1"
+              [attr.x2]="dim.x2"
+              [attr.y2]="dim.y2"
+            />
+            <path class="vg-dimension-tick" [attr.d]="dim.ticks" />
+            <rect
+              class="vg-dimension-pill"
+              [attr.x]="dim.pill.x"
+              [attr.y]="dim.pill.y"
+              [attr.width]="dim.pill.width"
+              [attr.height]="dim.pill.height"
+              rx="0.14"
+            />
+            <text
+              class="vg-dimension-label"
+              [attr.x]="dim.labelAt.x"
+              [attr.y]="dim.labelAt.y"
+              dy="0.085"
+              text-anchor="middle"
+            >
+              {{ dim.label }}
+            </text>
+          </g>
+        }
+      </g>
+    }
+
+    <!-- Layer 8: one halo per live agent pulse -->
+    @if (halos().length > 0) {
+      <g class="vg-layer-agent">
+        @for (halo of halos(); track halo.key) {
+          <g [attr.transform]="halo.transform">
+            <g class="vg-agent-halo">
+              <ng-container *ngTemplateOutlet="shape; context: { $implicit: halo.outline }" />
+            </g>
+          </g>
+        }
+      </g>
+    }
+
     <!-- Layer 9: drag guides, coordinate tag and the pinned hint -->
     @if (interaction(); as ix) {
       <g class="vg-layer-interaction">
@@ -280,6 +366,24 @@
     }
   </g>
 
+  <!-- Screen-space overlay: where an agent changed a table that is out of sight -->
+  @for (indicator of edgeIndicators(); track indicator.tableId) {
+    <g
+      class="vg-edge-indicator"
+      role="button"
+      tabindex="0"
+      [attr.transform]="indicator.transform"
+      [attr.aria-label]="indicator.label"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="panToTable(indicator.tableId)"
+      (keydown.enter)="panToTable(indicator.tableId)"
+      (keydown.space)="panToTable(indicator.tableId); $event.preventDefault()"
+    >
+      <circle r="14" />
+      <path [attr.transform]="'rotate(' + indicator.angle + ')'" d="M-3 -6L4 0L-3 6" />
+    </g>
+  }
+
   <!-- One circle or rounded rectangle; it must live inside the svg so its elements are svg elements -->
   <ng-template #shape let-outline>
     @if (outline.round) {
@@ -295,3 +399,7 @@
     }
   </ng-template>
 </svg>
+
+@if (showClearances()) {
+  <p class="vg-legend" role="note">{{ legend() }}</p>
+}

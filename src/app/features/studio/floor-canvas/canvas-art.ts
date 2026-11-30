@@ -1,4 +1,5 @@
-import type { FixtureNode, Point2D, VenueDimensions } from '../../../core/domain/venue';
+import type { FixtureNode, Point2D, TableNode, VenueDimensions } from '../../../core/domain/venue';
+import { fmtM, nearestPoints, tableShape } from '../../../core/engine/geometry';
 
 /** Trims float noise so generated path strings stay short and stable. */
 const n3 = (v: number): number => Math.round(v * 1000) / 1000;
@@ -261,5 +262,64 @@ export function outline(shape: OutlineShape, offset = 0): Outline {
     width: n3(hw * 2),
     height: n3(hh * 2),
     rx: n3(TABLE_CORNER + offset),
+  };
+}
+
+/** The outline shape of a table: a circle (`hw` = radius) or a rectangle. */
+export function tableOutlineShape(
+  t: Pick<TableNode, 'shape' | 'widthMeters' | 'heightMeters'>,
+): OutlineShape {
+  const round = t.shape === 'round';
+  const hw = t.widthMeters / 2;
+  return { round, hw, hh: round ? hw : t.heightMeters / 2 };
+}
+
+/** A walkway or overlap dimension line between two tables (R6.8 layer 7). */
+export interface DimensionArt {
+  /** The two points that realise the gap, in world meters. */
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  /** Perpendicular end ticks, 0.15 m long. */
+  ticks: string;
+  /** `0.65m < 1.20m` (the gap is negative when the tables overlap). */
+  label: string;
+  /** The pill behind the label, centered on the midpoint. */
+  pill: Box;
+  labelAt: Point2D;
+}
+
+const TICK_LENGTH = 0.15;
+const PILL_HEIGHT = 0.4;
+const PILL_CHAR_WIDTH = 0.145;
+
+export function dimensionArt(
+  a: Pick<TableNode, 'shape' | 'x' | 'y' | 'widthMeters' | 'heightMeters'>,
+  b: Pick<TableNode, 'shape' | 'x' | 'y' | 'widthMeters' | 'heightMeters'>,
+  minWalkway: number,
+): DimensionArt {
+  const { pa, pb, gap } = nearestPoints(tableShape(a), tableShape(b));
+  const dx = pb.x - pa.x;
+  const dy = pb.y - pa.y;
+  const length = Math.hypot(dx, dy);
+  // Overlapping tables have no gap to draw along, so the ticks stand on a horizontal line.
+  const dir = length < 1e-6 ? { x: 1, y: 0 } : { x: dx / length, y: dy / length };
+  const half = TICK_LENGTH / 2;
+  const tick = (p: Point2D): string =>
+    `M${n3(p.x - -dir.y * half)} ${n3(p.y - dir.x * half)}L${n3(p.x + -dir.y * half)} ${n3(p.y + dir.x * half)}`;
+
+  const label = `${fmtM(gap)} < ${fmtM(minWalkway)}`;
+  const mid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
+  const width = n3(label.length * PILL_CHAR_WIDTH + 0.3);
+  return {
+    x1: n3(pa.x),
+    y1: n3(pa.y),
+    x2: n3(pb.x),
+    y2: n3(pb.y),
+    ticks: tick(pa) + tick(pb),
+    label,
+    pill: { x: n3(mid.x - width / 2), y: n3(mid.y - PILL_HEIGHT / 2), width, height: PILL_HEIGHT },
+    labelAt: { x: n3(mid.x), y: n3(mid.y) },
   };
 }

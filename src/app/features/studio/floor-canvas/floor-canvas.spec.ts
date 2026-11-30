@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivityPulseStore } from '../../../core/state/activity-pulse-store';
 import { FakeClock } from '../../../../testing/fake-clock';
 import { firePointer, stubBoundingRect } from '../../../../testing/pointer-events';
 import { provideVgTestingCore } from '../../../../testing/testing-providers';
@@ -58,14 +59,16 @@ describe('FloorCanvas', () => {
       ]);
     });
 
-    it('draws the layers in the R6.8 order (4, 7, 8 and 9 stay out until they have content)', () => {
+    it('draws the layers in the R6.8 order (the optional ones appear only with content)', () => {
       const layers = all('.vg-world > g').map((g) => g.getAttribute('class'));
+      // The seed has issues, so layer 7 is there; 4, 8 and 9 wait for a toggle, a pulse or a drag.
       expect(layers).toEqual([
         'vg-layer-grid',
         'vg-layer-rulers',
         'vg-layer-fixtures',
         'vg-layer-tables',
         'vg-layer-chairs',
+        'vg-layer-violations',
       ]);
     });
 
@@ -669,6 +672,315 @@ describe('FloorCanvas', () => {
         expect(nudges().every((e) => e.scope === 'studio')).toBe(true);
         fixture.destroy();
         expect(nudges()).toHaveLength(0);
+      });
+    });
+  });
+  describe('violation overlays and agent halos', () => {
+    let commands: StudioCommands;
+    let pulses: ActivityPulseStore;
+
+    beforeEach(() => {
+      commands = TestBed.inject(StudioCommands);
+      pulses = TestBed.inject(ActivityPulseStore);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const num = (element: Element | null, name: string): number =>
+      Number.parseFloat(element?.getAttribute(name) ?? 'NaN');
+
+    describe('walkway dimensions', () => {
+      it('draws one dimension line for the seed, labelled 0.65m < 1.20m', () => {
+        const dimensions = all('.vg-dimension');
+        expect(dimensions).toHaveLength(1);
+        expect(text(dimensions[0].querySelector('.vg-dimension-label'))).toBe('0.65m < 1.20m');
+      });
+
+      it('runs between the two nearest points, (13.0, 7.8) and (13.65, 7.8)', () => {
+        const line = host.querySelector('.vg-dimension-line');
+        const ends = [
+          { x: num(line, 'x1'), y: num(line, 'y1') },
+          { x: num(line, 'x2'), y: num(line, 'y2') },
+        ].sort((a, b) => a.x - b.x);
+        expect(ends[0].x).toBeCloseTo(13, 6);
+        expect(ends[0].y).toBeCloseTo(7.8, 6);
+        expect(ends[1].x).toBeCloseTo(13.65, 6);
+        expect(ends[1].y).toBeCloseTo(7.8, 6);
+      });
+
+      it('puts perpendicular end ticks 0.15 m long and a pill at the midpoint', () => {
+        const d = host.querySelector('.vg-dimension-tick')?.getAttribute('d') ?? '';
+        const ticks = [...d.matchAll(/M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)/g)].map((m) =>
+          m.slice(1).map(Number),
+        );
+        expect(ticks).toHaveLength(2);
+        for (const [x1, y1, x2, y2] of ticks) {
+          // The line runs along x, so each tick is vertical and 15 cm long, centered on the line.
+          expect(x1).toBeCloseTo(x2, 6);
+          expect(Math.abs(y2 - y1)).toBeCloseTo(0.15, 6);
+          expect((y1 + y2) / 2).toBeCloseTo(7.8, 6);
+        }
+        expect(ticks.map(([x]) => x).sort((p, q) => p - q)).toEqual([13, 13.65]);
+
+        const pill = host.querySelector('.vg-dimension-pill');
+        expect(num(pill, 'x') + num(pill, 'width') / 2).toBeCloseTo(13.325, 2);
+        expect(pill?.getAttribute('rx')).toBe('0.14');
+      });
+
+      it('disappears once the walkway is wide enough', () => {
+        commands.moveTable('table_5', 15.2, 7.8);
+        TestBed.tick();
+        expect(all('.vg-dimension')).toHaveLength(0);
+      });
+    });
+
+    describe('conflict rings and error outlines', () => {
+      it('rings T1, T2, T3 and T4 for the capacity, keep-apart and seat-together issues', () => {
+        const rings = all('.vg-conflict-ring');
+        expect(rings.map((r) => r.getAttribute('data-ring-for'))).toEqual([
+          'table_1',
+          'table_2',
+          'table_3',
+          'table_4',
+        ]);
+        // 0.25 m outside T1's 1.1 m radius.
+        expect(rings[0].querySelector('circle')?.getAttribute('r')).toBe('1.35');
+      });
+
+      it('draws a ring once even when a table is named by several issues', () => {
+        commands.seatAttendee('att_09', 'table_2');
+        commands.seatAttendee('att_15', 'table_1');
+        TestBed.tick();
+        const ids = all('.vg-conflict-ring').map((r) => r.getAttribute('data-ring-for'));
+        expect(new Set(ids).size).toBe(ids.length);
+      });
+
+      it('outlines a table that leaves the room', () => {
+        expect(all('.vg-error-outline')).toHaveLength(0);
+        commands.moveTable('table_6', 0.5, 11);
+        TestBed.tick();
+        const outlines = all('g.vg-error-outline');
+        expect(outlines).toHaveLength(1);
+        expect(outlines[0].getAttribute('transform')).toBe('translate(0.5 11)');
+      });
+
+      it('outlines the table and the fixture it collides with', () => {
+        commands.moveTable('table_6', 2.5, 8);
+        TestBed.tick();
+        expect(all('g.vg-error-outline')).toHaveLength(1);
+        const box = host.querySelector('rect.vg-error-outline');
+        expect(box).not.toBeNull();
+        expect(num(box, 'x')).toBeCloseTo(0.2, 6);
+        expect(num(box, 'width')).toBeCloseTo(1.6, 6);
+      });
+    });
+
+    describe('clearance rings', () => {
+      it('appear only when toggled on', () => {
+        expect(all('.vg-clearance-ring')).toHaveLength(0);
+        expect(host.querySelector('.vg-legend')).toBeNull();
+
+        floorPlan.setUi({ showClearances: true });
+        TestBed.tick();
+        expect(all('.vg-clearance-ring')).toHaveLength(6);
+        expect(text(host.querySelector('.vg-legend'))).toBe(
+          '1.20m walkway · rings must not overlap',
+        );
+
+        floorPlan.setUi({ showClearances: false });
+        TestBed.tick();
+        expect(all('.vg-clearance-ring')).toHaveLength(0);
+      });
+
+      it('grow each outline by 0.60 m: round T5 gets r = 1.6', () => {
+        floorPlan.setUi({ showClearances: true });
+        TestBed.tick();
+        const ring = (id: string): Element =>
+          host.querySelector(`.vg-clearance-ring[data-ring-for="${id}"]`) as Element;
+        expect(ring('table_5').querySelector('circle')?.getAttribute('r')).toBe('1.6');
+        const rect = ring('table_3').querySelector('rect');
+        expect(rect?.getAttribute('width')).toBe('4.2');
+        expect(rect?.getAttribute('height')).toBe('2.8');
+        expect(rect?.getAttribute('rx')).toBe('0.72');
+      });
+
+      it('sit under the tables, in layer 4', () => {
+        floorPlan.setUi({ showClearances: true });
+        TestBed.tick();
+        const layers = all('.vg-world > g').map((g) => g.getAttribute('class'));
+        expect(layers.indexOf('vg-layer-clearance')).toBe(layers.indexOf('vg-layer-tables') - 1);
+      });
+
+      it('overlap exactly where the walkway is too narrow (T4 and T5)', () => {
+        floorPlan.setUi({ showClearances: true });
+        TestBed.tick();
+        const ringOf = (id: string): Element =>
+          host.querySelector(`.vg-clearance-ring[data-ring-for="${id}"]`) as Element;
+
+        // T4's ring reaches 11.5 + 1.5 + 0.6 = 13.6; T5's ring starts at 14.65 - 1.6 = 13.05.
+        const t4 = ringOf('table_4').querySelector('rect');
+        const t4Right = 11.5 + num(t4, 'x') + num(t4, 'width');
+        const t5Left = 14.65 - num(ringOf('table_5').querySelector('circle'), 'r');
+        expect(t4Right).toBeCloseTo(13.6, 6);
+        expect(t5Left).toBeCloseTo(13.05, 6);
+        expect(t5Left).toBeLessThan(t4Right);
+      });
+    });
+
+    describe('agent halos', () => {
+      it('shows one halo for a pulse and removes it after 1,800 ms', () => {
+        vi.useFakeTimers();
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'], summary: 'Moved T5' });
+        TestBed.tick();
+        expect(all('.vg-agent-halo')).toHaveLength(1);
+        expect(all('.vg-layer-agent g[transform]')[0].getAttribute('transform')).toBe(
+          'translate(14.65 7.8)',
+        );
+        // 0.15 m outside T5's 1.0 m radius.
+        expect(host.querySelector('.vg-agent-halo circle')?.getAttribute('r')).toBe('1.15');
+
+        vi.advanceTimersByTime(1_799);
+        TestBed.tick();
+        expect(all('.vg-agent-halo')).toHaveLength(1);
+
+        vi.advanceTimersByTime(1);
+        TestBed.tick();
+        expect(all('.vg-agent-halo')).toHaveLength(0);
+        expect(host.querySelector('.vg-layer-agent')).toBeNull();
+      });
+
+      it('shows a halo for every table of a pulse', () => {
+        vi.useFakeTimers();
+        pulses.emit({ toolName: 'propose_auto_seating', tableIds: ['table_2', 'table_6'] });
+        TestBed.tick();
+        expect(all('.vg-agent-halo')).toHaveLength(2);
+      });
+
+      it('sits above the violations and below the interaction layer', () => {
+        vi.useFakeTimers();
+        floorPlan.setUi({ showClearances: true });
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
+        TestBed.tick();
+        firePointer('pointerdown', table('table_3'), { clientX: 312, clientY: 374.4 });
+        firePointer('pointermove', host.querySelector('svg') as Element, {
+          clientX: 340,
+          clientY: 380,
+        });
+        TestBed.tick();
+        expect(all('.vg-world > g').map((g) => g.getAttribute('class'))).toEqual([
+          'vg-layer-grid',
+          'vg-layer-rulers',
+          'vg-layer-fixtures',
+          'vg-layer-clearance',
+          'vg-layer-tables',
+          'vg-layer-chairs',
+          'vg-layer-violations',
+          'vg-layer-agent',
+          'vg-layer-interaction',
+        ]);
+      });
+    });
+
+    describe('off-screen edge indicators', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        viewport.setContainer({ width: 1200, height: 800 });
+        TestBed.tick();
+        viewport.setViewport({ tx: 0, ty: 0, zoom: 1 });
+        TestBed.tick();
+      });
+
+      it('stay away while the changed table is on screen', () => {
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
+        TestBed.tick();
+        expect(all('.vg-edge-indicator')).toHaveLength(0);
+      });
+
+      it('show one teal chevron when the changed table is out of view', () => {
+        viewport.setViewport({ tx: -2000, ty: 0, zoom: 1 });
+        TestBed.tick();
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
+        TestBed.tick();
+
+        const indicators = all('.vg-edge-indicator');
+        expect(indicators).toHaveLength(1);
+        expect(indicators[0].getAttribute('role')).toBe('button');
+        expect(indicators[0].getAttribute('aria-label')).toBe(
+          'Show T5, changed by an agent, off screen',
+        );
+        // It sits on the left edge, level with the table's screen position, pointing left.
+        expect(indicators[0].getAttribute('transform')).toBe('translate(28 374.4)');
+        expect(indicators[0].querySelector('path')?.getAttribute('transform')).toMatch(
+          /^rotate\((1[5-8]\d|-1[5-8]\d)/,
+        );
+      });
+
+      it('pan to the table when clicked, without changing the zoom', () => {
+        viewport.setViewport({ tx: -2000, ty: 0, zoom: 1.5 });
+        TestBed.tick();
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
+        TestBed.tick();
+
+        (host.querySelector('.vg-edge-indicator') as Element).dispatchEvent(
+          new MouseEvent('click', { bubbles: true }),
+        );
+        TestBed.tick();
+
+        const vp = viewport.viewport();
+        expect(vp.zoom).toBe(1.5);
+        expect(vp.tx).toBeCloseTo(600 - 14.65 * 72, 9);
+        expect(vp.ty).toBeCloseTo(400 - 7.8 * 72, 9);
+        expect(all('.vg-edge-indicator')).toHaveLength(0);
+      });
+
+      it('can be used from the keyboard', () => {
+        viewport.setViewport({ tx: -2000, ty: 0, zoom: 1 });
+        TestBed.tick();
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
+        TestBed.tick();
+        (host.querySelector('.vg-edge-indicator') as Element).dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+        expect(viewport.viewport().tx).toBeCloseTo(600 - 14.65 * 48, 9);
+      });
+
+      it('is not a canvas click: the focus stays', () => {
+        viewport.setViewport({ tx: -2000, ty: 0, zoom: 1 });
+        floorPlan.focus('table_3');
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
+        TestBed.tick();
+        const indicator = host.querySelector('.vg-edge-indicator') as Element;
+        firePointer('pointerdown', indicator, { clientX: 28, clientY: 300 });
+        firePointer('pointerup', host.querySelector('svg') as Element, {
+          clientX: 28,
+          clientY: 300,
+        });
+        expect(floorPlan.focusedTableId()).toBe('table_3');
+      });
+
+      it('go away with the pulse', () => {
+        viewport.setViewport({ tx: -2000, ty: 0, zoom: 1 });
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
+        TestBed.tick();
+        expect(all('.vg-edge-indicator')).toHaveLength(1);
+        vi.advanceTimersByTime(1_800);
+        TestBed.tick();
+        expect(all('.vg-edge-indicator')).toHaveLength(0);
+      });
+
+      it('never pan, zoom or fit the canvas by themselves (calm agent visibility)', () => {
+        viewport.setViewport({ tx: -2000, ty: 35, zoom: 1.5 });
+        TestBed.tick();
+        const before = { ...viewport.viewport() };
+        pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
+        pulses.emit({ toolName: 'propose_auto_seating', tableIds: ['table_2', 'table_6'] });
+        commands.moveTable('table_5', 15.2, 7.8, 'agent');
+        TestBed.tick();
+        vi.advanceTimersByTime(2_000);
+        TestBed.tick();
+        expect(viewport.viewport()).toEqual(before);
       });
     });
   });

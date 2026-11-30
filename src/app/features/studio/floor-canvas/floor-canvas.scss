@@ -344,3 +344,125 @@
     stroke: var(--vg-vermilion);
   }
 }
+
+// Layer 4: clearance rings. Where two rings overlap, the walkway is too narrow (D17).
+.vg-layer-clearance,
+.vg-layer-violations,
+.vg-layer-agent {
+  pointer-events: none;
+}
+
+.vg-clearance-ring > * {
+  fill: var(--vg-cobalt-soft);
+  fill-opacity: 0.35;
+  stroke: var(--vg-cobalt);
+  stroke-opacity: 0.45;
+  stroke-width: 1px;
+  stroke-dasharray: 5 4;
+}
+
+.vg-legend {
+  position: absolute;
+  top: var(--vg-space-3);
+  right: var(--vg-space-3);
+  margin: 0;
+  padding: var(--vg-space-1) var(--vg-space-3);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-glass);
+  backdrop-filter: blur(12px);
+  color: var(--vg-ink-muted);
+  font: 500 12px/1.6 var(--vg-font-mono);
+  pointer-events: none;
+}
+
+// Layer 7: violations
+.vg-error-outline,
+.vg-error-outline > * {
+  fill: none;
+  stroke: var(--vg-vermilion);
+  stroke-width: 2px;
+}
+
+.vg-conflict-ring {
+  animation: vg-conflict-pulse 1.6s ease-in-out infinite;
+
+  > * {
+    fill: none;
+    stroke: var(--vg-vermilion);
+    stroke-width: 2px;
+  }
+}
+
+.vg-dimension-line,
+.vg-dimension-tick {
+  fill: none;
+  stroke: var(--vg-vermilion);
+  stroke-width: 1.5px;
+}
+
+.vg-dimension-line {
+  stroke-dasharray: 4 3;
+}
+
+.vg-dimension-pill {
+  fill: var(--vg-vermilion-soft);
+}
+
+.vg-dimension-label {
+  fill: var(--vg-vermilion);
+  font: 500 0.24px var(--vg-font-mono);
+}
+
+// Layer 8: agent halos (teal belongs to agents only; human focus stays cobalt)
+.vg-agent-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vg-agent-halo var(--vg-dur-halo) ease-out both;
+
+  > * {
+    fill: none;
+    stroke: var(--vg-agent);
+    stroke-width: 2px;
+  }
+}
+
+@keyframes vg-halo-fade {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vg-agent-halo {
+    animation: vg-halo-fade 600ms ease-out both;
+  }
+}
+
+// Screen-space chevron that points to an off-screen table an agent changed.
+.vg-edge-indicator {
+  cursor: pointer;
+  outline: none;
+
+  circle {
+    fill: var(--vg-agent-soft);
+    stroke: var(--vg-agent);
+    stroke-width: 2px;
+  }
+
+  path {
+    fill: none;
+    stroke: var(--vg-agent);
+    stroke-width: 2.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &:hover circle,
+  &:focus-visible circle {
+    stroke-width: 3px;
+  }
+}

@@ -12,11 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Attendee } from '../../../core/domain/attendee';
-import type { Point2D, TableNode } from '../../../core/domain/venue';
+import type { Point2D, RuleViolation, TableNode } from '../../../core/domain/venue';
 import { fmtM, legalCenterRange, round2 } from '../../../core/engine/geometry';
+import { ActivityPulseStore } from '../../../core/state/activity-pulse-store';
 import { AttendeeStore } from '../../../core/state/attendee-store';
 import { CLOCK } from '../../../core/state/clock';
 import { FloorPlanStore } from '../../../core/state/floor-plan-store';
+import { LayoutAnalysis } from '../../../core/state/layout-analysis';
 import { StudioCommands } from '../../../core/state/studio-commands';
 import { ShortcutRegistry } from '../../../shell/shortcut-sheet/shortcut-registry';
 import { CanvasViewportState } from '../canvas-viewport-state';
@@ -26,18 +28,25 @@ import {
   chairLayout,
   formatCoordTag,
   k,
+  panToCenter,
   screenToWorld,
   snapDragPosition,
   snapStep,
+  visibleWorldRect,
+  worldToScreen,
   type ScreenRect,
   type Viewport,
 } from '../canvas-viewport';
 import {
   LOCK_SHACKLE,
+  dimensionArt,
   fixtureArt,
   outline,
   rulerArt,
+  tableOutlineShape,
   vipAccentPath,
+  type Box,
+  type DimensionArt,
   type Outline,
   type OutlineShape,
 } from './canvas-art';
@@ -76,6 +85,49 @@ interface TableView extends OutlineShape {
   shaking: boolean;
   ariaLabel: string;
 }
+
+/** An outline drawn around a table: a clearance ring, conflict ring, error outline or halo. */
+interface RingView {
+  key: string;
+  transform: string;
+  outline: Outline;
+}
+
+interface ViolationArt {
+  dimensions: Array<DimensionArt & { key: string }>;
+  conflictRings: RingView[];
+  errorOutlines: RingView[];
+  errorBoxes: Array<Box & { key: string }>;
+}
+
+interface EdgeIndicator {
+  tableId: string;
+  label: string;
+  transform: string;
+  /** Degrees; the chevron points from the canvas center toward the table. */
+  angle: number;
+}
+
+/** Issue types that put a pulsing ring around the tables they name (R6.8 layer 7). */
+const CONFLICT_CODES: ReadonlySet<RuleViolation['code']> = new Set([
+  'OVER_CAPACITY',
+  'KEEP_APART_BROKEN',
+  'SEAT_TOGETHER_BROKEN',
+]);
+const GAP_CODES: ReadonlySet<RuleViolation['code']> = new Set([
+  'INSUFFICIENT_WALKWAY',
+  'TABLE_OVERLAP',
+]);
+const ERROR_OUTLINE_CODES: ReadonlySet<RuleViolation['code']> = new Set([
+  'OUT_OF_BOUNDS',
+  'FIXTURE_COLLISION',
+]);
+
+const CONFLICT_RING_OFFSET = 0.25;
+const HALO_OFFSET = 0.15;
+const ERROR_OUTLINE_OFFSET = 0.05;
+/** Distance of an edge indicator from the canvas edge, in px. */
+const EDGE_MARGIN_PX = 28;
 
 /** The coordinate tag and guide lines shown while a table is being dragged (layer 9). */
 interface DragView {
@@ -181,6 +233,8 @@ export class FloorCanvas {
   private readonly commands = inject(StudioCommands);
   private readonly shortcuts = inject(ShortcutRegistry);
   private readonly clock = inject(CLOCK);
+  private readonly analysis = inject(LayoutAnalysis);
+  private readonly pulseStore = inject(ActivityPulseStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
 
@@ -243,7 +297,7 @@ export class FloorCanvas {
       const hh = round ? hw : table.heightMeters / 2;
       const seated = occupancy.get(table.id)?.length ?? 0;
       const code = tableCode(table);
-      const shape: OutlineShape = { round, hw, hh };
+      const shape = tableOutlineShape(table);
       return {
         id: table.id,
         x: table.x,
@@ -290,6 +344,146 @@ export class FloorCanvas {
       });
       return { tableId: table.id, transform: `translate(${table.x} ${table.y})`, chairs };
     });
+  });
+
+  protected readonly showClearances = computed(() => this.floorPlan.ui().showClearances);
+  protected readonly legend = computed(
+    () => `${fmtM(this.venue().minWalkwayMeters)} walkway · rings must not overlap`,
+  );
+
+  /** Layer 4: every table outline grown by half the minimum walkway (D17). */
+  protected readonly clearanceRings = computed<RingView[]>(() => {
+    const offset = this.venue().minWalkwayMeters / 2;
+    return this.shownTables().map((t) => ({
+      key: t.id,
+      transform: `translate(${t.x} ${t.y})`,
+      outline: outline(tableOutlineShape(t), offset),
+    }));
+  });
+
+  /** Layer 7: what the rule engine found, drawn on the plan. */
+  protected readonly violationArt = computed<ViolationArt>(() => {
+    const byId = this.floorPlan.tableById();
+    const fixtures = this.fixtureViews();
+    const minWalkway = this.venue().minWalkwayMeters;
+    const art: ViolationArt = {
+      dimensions: [],
+      conflictRings: [],
+      errorOutlines: [],
+      errorBoxes: [],
+    };
+    const ringed = new Set<string>();
+    const outlined = new Set<string>();
+    const boxed = new Set<string>();
+
+    const ring = (id: string, offset: number): RingView | null => {
+      const table = byId.get(id);
+      return table
+        ? {
+            key: id,
+            transform: `translate(${table.x} ${table.y})`,
+            outline: outline(tableOutlineShape(table), offset),
+          }
+        : null;
+    };
+
+    for (const issue of this.analysis.issues()) {
+      if (GAP_CODES.has(issue.code)) {
+        const [a, b] = issue.entityIds.map((id) => byId.get(id));
+        if (a && b) art.dimensions.push({ key: issue.id, ...dimensionArt(a, b, minWalkway) });
+      }
+      if (CONFLICT_CODES.has(issue.code)) {
+        for (const id of issue.entityIds) {
+          const conflict = ringed.has(id) ? null : ring(id, CONFLICT_RING_OFFSET);
+          if (conflict) {
+            ringed.add(id);
+            art.conflictRings.push(conflict);
+          }
+        }
+      }
+      if (ERROR_OUTLINE_CODES.has(issue.code)) {
+        const [tableId, fixtureId] = issue.entityIds;
+        const outlinedTable = outlined.has(tableId) ? null : ring(tableId, ERROR_OUTLINE_OFFSET);
+        if (outlinedTable) {
+          outlined.add(tableId);
+          art.errorOutlines.push(outlinedTable);
+        }
+        const fixture = fixtures.find((f) => f.id === fixtureId);
+        if (fixture && !boxed.has(fixture.id)) {
+          boxed.add(fixture.id);
+          art.errorBoxes.push({ key: fixture.id, ...fixture.box });
+        }
+      }
+    }
+    return art;
+  });
+
+  protected readonly hasViolationArt = computed(() => {
+    const art = this.violationArt();
+    return (
+      art.dimensions.length +
+        art.conflictRings.length +
+        art.errorOutlines.length +
+        art.errorBoxes.length >
+      0
+    );
+  });
+
+  /** Layer 8: one halo per table of every live agent pulse. */
+  protected readonly halos = computed<RingView[]>(() => {
+    const byId = this.floorPlan.tableById();
+    const halos: RingView[] = [];
+    for (const pulse of this.pulseStore.pulses()) {
+      for (const tableId of pulse.tableIds) {
+        const table = byId.get(tableId);
+        if (!table) continue;
+        halos.push({
+          key: `${pulse.id}:${tableId}`,
+          transform: `translate(${table.x} ${table.y})`,
+          outline: outline(tableOutlineShape(table), HALO_OFFSET),
+        });
+      }
+    }
+    return halos;
+  });
+
+  /**
+   * A teal chevron at the canvas edge for each pulsing table that is out of sight (D22). The canvas
+   * never pans or zooms by itself; only a click on an indicator moves the view.
+   */
+  protected readonly edgeIndicators = computed<EdgeIndicator[]>(() => {
+    const container = this.viewportState.container();
+    if (!this.viewportState.hasSize()) return [];
+    const viewport = this.viewportState.viewport();
+    const visible = visibleWorldRect(container, viewport);
+    const byId = this.floorPlan.tableById();
+    const pulsing = new Set(this.pulseStore.pulses().flatMap((pulse) => pulse.tableIds));
+
+    const indicators: EdgeIndicator[] = [];
+    for (const id of pulsing) {
+      const table = byId.get(id);
+      if (!table) continue;
+      const { hw, hh } = tableOutlineShape(table);
+      const onScreen =
+        table.x + hw > visible.left &&
+        table.x - hw < visible.right &&
+        table.y + hh > visible.top &&
+        table.y - hh < visible.bottom;
+      if (onScreen) continue;
+
+      const at = worldToScreen(table.x, table.y, { left: 0, top: 0 }, viewport);
+      const x = Math.min(Math.max(at.x, EDGE_MARGIN_PX), container.width - EDGE_MARGIN_PX);
+      const y = Math.min(Math.max(at.y, EDGE_MARGIN_PX), container.height - EDGE_MARGIN_PX);
+      indicators.push({
+        tableId: id,
+        label: `Show ${tableCode(table)}, changed by an agent, off screen`,
+        transform: `translate(${round2(x)} ${round2(y)})`,
+        angle: round2(
+          (Math.atan2(at.y - container.height / 2, at.x - container.width / 2) * 180) / Math.PI,
+        ),
+      });
+    }
+    return indicators;
   });
 
   protected readonly interaction = computed<InteractionView | null>(() => {
@@ -465,6 +659,18 @@ export class FloorCanvas {
   /** Drops a drag or pan in progress without changing anything (Escape, a lost pointer). */
   cancelDrag(): void {
     if (this.gesture) this.finishGesture();
+  }
+
+  /** Pans (never zooms) so a table that changed off screen is in the middle of the canvas. */
+  protected panToTable(tableId: string): void {
+    const table = this.floorPlan.tableById().get(tableId);
+    if (!table) return;
+    this.viewportState.setViewport(
+      panToCenter(this.viewportState.viewport(), this.viewportState.container(), {
+        x: table.x,
+        y: table.y,
+      }),
+    );
   }
 
   protected activateTable(tableId: string, event: Event): void {
