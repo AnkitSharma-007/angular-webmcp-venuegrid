@@ -292,6 +292,179 @@
   font-size: 13px;
 }
 
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-1);
+}
+
+.control {
+  width: 100%;
+  padding: var(--vg-space-2) var(--vg-space-3);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-sm);
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+  font-size: 12px;
+
+  &[aria-invalid='true'] {
+    border-color: var(--vg-vermilion);
+  }
+}
+
+.payload {
+  min-height: 140px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--vg-vermilion);
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vg-space-2);
+}
+
+.action {
+  padding: var(--vg-space-2) var(--vg-space-3);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+  font: 500 12px/1.2 var(--vg-font-ui);
+  cursor: pointer;
+  transition: background-color var(--vg-dur-fast) var(--vg-ease-standard);
+
+  &:hover:not(:disabled) {
+    background: var(--vg-surface-muted);
+  }
+
+  &:disabled {
+    color: var(--vg-ink-muted);
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.action-primary {
+  border-color: var(--vg-cobalt);
+  background: var(--vg-cobalt);
+  color: var(--vg-on-cobalt);
+
+  &:hover:not(:disabled) {
+    background: var(--vg-cobalt);
+    filter: brightness(1.08);
+  }
+
+  &:disabled {
+    color: var(--vg-on-cobalt);
+  }
+}
+
+.action-warn {
+  border-color: var(--vg-brass);
+  color: var(--vg-brass-ink);
+}
+
+.running {
+  margin: 0;
+  color: var(--vg-agent-ink);
+  font-size: 12px;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+}
+
+.latency {
+  padding: 1px var(--vg-space-2);
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-agent-soft);
+  color: var(--vg-agent-ink);
+  font-size: 11px;
+}
+
+.audit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audit-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-1);
+  padding: var(--vg-space-2) var(--vg-space-3);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-md);
+  background: var(--vg-surface);
+}
+
+.audit-line,
+.audit-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vg-space-2);
+  min-width: 0;
+}
+
+.audit-tool {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.audit-duration,
+.audit-source {
+  color: var(--vg-ink-muted);
+  font-size: 11px;
+}
+
+.audit-summary {
+  min-width: 0;
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+// Outcome badges: emerald is success, vermilion is a refusal or failure, brass is waiting.
+.outcome {
+  padding: 1px var(--vg-space-2);
+  border-radius: var(--vg-radius-sm);
+  background: var(--vg-surface-muted);
+  color: var(--vg-ink-muted);
+  font: 600 10px/1.5 var(--vg-font-mono);
+  letter-spacing: 0.04em;
+
+  &[data-outcome='SUCCESS'] {
+    background: var(--vg-emerald-soft);
+    color: var(--vg-emerald);
+  }
+
+  &[data-outcome='VALIDATION_ERROR'],
+  &[data-outcome='POLICY_BLOCKED'],
+  &[data-outcome='RUNTIME_ERROR'] {
+    background: var(--vg-vermilion-soft);
+    color: var(--vg-vermilion);
+  }
+
+  &[data-outcome='PENDING_APPROVAL'] {
+    background: var(--vg-brass-soft);
+    color: var(--vg-brass-ink);
+  }
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

@@ -16,7 +16,7 @@
     </p>
   </header>
 
-  <div class="tabs" role="tablist" aria-label="Inspector sections">
+  <div class="tabs" role="tablist" aria-label="Inspector sections" (keydown)="moveTab($event)">
     @for (tab of tabs; track tab.id) {
       <button
         type="button"
@@ -25,6 +25,7 @@
         [id]="'vg-inspector-tab-' + tab.id"
         [class.is-active]="activeTab() === tab.id"
         [attr.aria-selected]="activeTab() === tab.id"
+        [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
         [attr.aria-controls]="'vg-inspector-panel-' + tab.id"
         (click)="selectTab(tab.id)"
       >
@@ -106,6 +107,121 @@
         </section>
       } @empty {
         <p class="empty">{{ emptyToolsText }}</p>
+      }
+    </div>
+  }
+
+  @if (activeTab() === 'simulator') {
+    <div
+      class="panel"
+      role="tabpanel"
+      id="vg-inspector-panel-simulator"
+      aria-labelledby="vg-inspector-tab-simulator"
+    >
+      @if (simulatorTools().length === 0) {
+        <p class="empty">{{ emptyToolsText }}</p>
+      } @else {
+        <div class="field">
+          <label class="vg-eyebrow" for="vg-sim-tool">Tool</label>
+          <select
+            id="vg-sim-tool"
+            class="control vg-mono"
+            [value]="selectedTool()"
+            (change)="selectTool($event)"
+          >
+            @for (name of simulatorTools(); track name) {
+              <option [value]="name" [selected]="name === selectedTool()">{{ name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="vg-eyebrow" for="vg-sim-payload">Payload (JSON)</label>
+          <textarea
+            id="vg-sim-payload"
+            class="control payload vg-mono"
+            rows="8"
+            spellcheck="false"
+            autocomplete="off"
+            [value]="payload()"
+            [attr.aria-invalid]="payloadError() !== null"
+            [attr.aria-describedby]="payloadError() ? 'vg-sim-error' : null"
+            (input)="editPayload($event)"
+          ></textarea>
+          @if (payloadError(); as message) {
+            <p id="vg-sim-error" class="field-error" role="alert">{{ message }}</p>
+          }
+        </div>
+
+        <div class="actions">
+          <button
+            type="button"
+            class="action action-primary"
+            [disabled]="running()"
+            (click)="executeTool()"
+          >
+            Execute Tool
+          </button>
+          <button
+            type="button"
+            class="action action-warn"
+            [disabled]="running()"
+            (click)="runMalformedTest()"
+          >
+            Run Malformed Payload Test
+          </button>
+          <button type="button" class="action" [disabled]="!running()" (click)="cancelRun()">
+            Cancel
+          </button>
+        </div>
+      }
+
+      @if (running()) {
+        <p class="running" role="status">Running…</p>
+      }
+
+      @if (lastRun(); as run) {
+        <section class="result" aria-label="Last result">
+          <div class="schema-head">
+            <span class="vg-eyebrow">Result · {{ run.toolName }}</span>
+            <span class="latency vg-mono">{{ run.latency }}</span>
+          </div>
+          <pre
+            class="json vg-mono"
+          ><code>@for (token of run.tokens; track $index) {<span [class]="'tok-' + token.kind">{{ token.text }}</span>}</code></pre>
+        </section>
+        <span class="visually-hidden" aria-live="polite">{{ runAnnouncement() }}</span>
+      }
+    </div>
+  }
+
+  @if (activeTab() === 'audit') {
+    <div
+      class="panel"
+      role="tabpanel"
+      id="vg-inspector-panel-audit"
+      aria-labelledby="vg-inspector-tab-audit"
+    >
+      @if (auditRows().length === 0) {
+        <p class="empty">{{ emptyAuditText }}</p>
+      } @else {
+        <ol class="audit" aria-label="Tool calls, newest first">
+          @for (row of auditRows(); track row.id) {
+            <li class="audit-row">
+              <div class="audit-line">
+                <span class="outcome" [attr.data-outcome]="row.outcome">{{
+                  outcomeLabel[row.outcome]
+                }}</span>
+                <span class="audit-tool vg-mono">{{ row.toolName }}</span>
+                <span class="audit-duration vg-mono">{{ row.durationMs }} ms</span>
+              </div>
+              <div class="audit-meta">
+                <span class="audit-source vg-mono">{{ row.source }}</span>
+                <span class="audit-summary">{{ row.summary }}</span>
+              </div>
+            </li>
+          }
+        </ol>
       }
     </div>
   }
