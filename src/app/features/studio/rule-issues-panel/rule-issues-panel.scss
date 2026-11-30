@@ -1,0 +1,298 @@
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+}
+
+.tabs {
+  height: 100%;
+
+  // The tab bodies scroll inside the panel; the tab bar stays put.
+  ::ng-deep .mat-mdc-tab-body-wrapper {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+.tab-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-3);
+  padding: var(--vg-space-4);
+}
+
+// Issue cards ------------------------------------------------------------------------------------
+
+.cards,
+.chips,
+.preview-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-2);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-md);
+  background: var(--vg-surface);
+  animation: vg-rise-in var(--vg-dur-base) var(--vg-ease-emphasized);
+  transition: border-color var(--vg-dur-fast) var(--vg-ease-standard);
+
+  &:hover {
+    border-color: var(--vg-ink-muted);
+  }
+}
+
+.card-main {
+  display: flex;
+  gap: var(--vg-space-3);
+  width: 100%;
+  padding: var(--vg-space-3) var(--vg-space-3) var(--vg-space-2);
+  border: 0;
+  border-radius: var(--vg-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-ink-muted);
+
+  &.is-error {
+    background: var(--vg-vermilion);
+  }
+
+  &.is-warning {
+    background: var(--vg-brass);
+  }
+}
+
+.card-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-1);
+  min-width: 0;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vg-space-2);
+}
+
+.title {
+  font-size: 14px;
+}
+
+.code {
+  padding: 1px 6px;
+  border-radius: var(--vg-radius-sm);
+  background: var(--vg-surface-muted);
+  color: var(--vg-ink-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+.message {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.fix {
+  color: var(--vg-ink-muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.apply {
+  align-self: flex-end;
+  margin: 0 var(--vg-space-2) var(--vg-space-2);
+  color: var(--vg-cobalt);
+  font-weight: 600;
+}
+
+// Empty states -----------------------------------------------------------------------------------
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--vg-space-2);
+  padding: var(--vg-space-7) var(--vg-space-4);
+  color: var(--vg-ink-muted);
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+
+  &.is-clear {
+    color: var(--vg-ink);
+  }
+}
+
+.empty-icon {
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
+  color: var(--vg-emerald);
+}
+
+// Unassigned guests ------------------------------------------------------------------------------
+
+.suggest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vg-space-3);
+}
+
+.suggest-hint {
+  margin: 0;
+  color: var(--vg-ink-muted);
+  font-size: 12.5px;
+}
+
+.suggest {
+  flex: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vg-space-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--vg-space-2);
+  padding: 6px 12px;
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color var(--vg-dur-fast) var(--vg-ease-standard),
+    border-color var(--vg-dur-fast) var(--vg-ease-standard);
+
+  &:hover {
+    background: var(--vg-surface-muted);
+  }
+
+  // A VIP guest carries a brass ring.
+  &.is-vip {
+    border-color: var(--vg-brass);
+    box-shadow: 0 0 0 1px var(--vg-brass);
+  }
+}
+
+.chip-vip {
+  color: var(--vg-brass-ink);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.chip-company {
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+}
+
+// Seating preview --------------------------------------------------------------------------------
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-3);
+  padding: var(--vg-space-3);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-md);
+  background: var(--vg-surface-muted);
+  animation: vg-rise-in var(--vg-dur-base) var(--vg-ease-emphasized);
+}
+
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vg-space-2);
+}
+
+.preview-title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-2);
+}
+
+.preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.who {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.why {
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+}
+
+.is-unplaceable .who {
+  color: var(--vg-vermilion);
+}
+
+.preview-actions {
+  display: flex;
+  gap: var(--vg-space-2);
+}
+
+// Quick-assign menu ------------------------------------------------------------------------------
+
+.menu-title {
+  margin: 0;
+  padding: var(--vg-space-2) var(--vg-space-4);
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+}
+
+.menu-table {
+  flex: 1 1 auto;
+}
+
+.menu-open {
+  margin-left: var(--vg-space-4);
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+}

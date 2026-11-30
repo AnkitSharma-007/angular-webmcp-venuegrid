@@ -1,0 +1,150 @@
+<mat-tab-group class="tabs" [(selectedIndex)]="selectedTab" animationDuration="0ms">
+  <mat-tab [label]="issuesLabel()">
+    <div class="tab-body">
+      @if (cards().length === 0) {
+        <div class="empty is-clear">
+          <mat-icon class="empty-icon" aria-hidden="true">check_circle</mat-icon>
+          <p>Layout clear. Every walkway, seat and pairing rule checks out.</p>
+        </div>
+      } @else {
+        <ul class="cards" aria-label="Rule issues">
+          @for (card of cards(); track card.id) {
+            <li class="card" [attr.data-code]="card.code" [attr.data-severity]="card.severity">
+              <button type="button" class="card-main" (click)="selectIssue(card)">
+                <span
+                  class="dot"
+                  role="img"
+                  [class.is-error]="card.severity === 'error'"
+                  [class.is-warning]="card.severity === 'warning'"
+                  [attr.aria-label]="card.severity === 'error' ? 'Error' : 'Warning'"
+                ></span>
+                <span class="card-text">
+                  <span class="card-head">
+                    <span class="title vg-display">{{ card.title }}</span>
+                    <span class="code vg-mono">{{ card.code }}</span>
+                  </span>
+                  <span class="message">{{ card.message }}</span>
+                  <span class="fix">{{ card.suggestedFix }}</span>
+                </span>
+              </button>
+              @if (card.quickFix) {
+                <button mat-button type="button" class="apply" (click)="applyFix(card)">
+                  Apply fix
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </mat-tab>
+
+  <mat-tab [label]="unassignedLabel()">
+    <div class="tab-body">
+      @if (unassigned().length === 0) {
+        <div class="empty">
+          <p>Everyone has a seat.</p>
+        </div>
+      } @else {
+        <div class="suggest-bar">
+          <p class="suggest-hint">
+            Pick a guest to choose their table, or let the planner propose seats.
+          </p>
+          <button
+            mat-stroked-button
+            type="button"
+            class="suggest"
+            [disabled]="previewOpen()"
+            (click)="suggestSeats()"
+          >
+            Suggest seats
+          </button>
+        </div>
+
+        @if (plan(); as current) {
+          <section class="preview" aria-label="Suggested seating">
+            <header class="preview-head">
+              <h3 class="preview-title vg-display">Suggested seats</h3>
+              <mat-slide-toggle
+                class="dietary"
+                [checked]="groupByDietary()"
+                (change)="setGroupByDietary($event.checked)"
+              >
+                Group by dietary option
+              </mat-slide-toggle>
+            </header>
+            <ul class="preview-list">
+              @for (row of previewRows(); track row.attendeeId) {
+                <li class="preview-row">
+                  <span class="who">{{ row.name }} → {{ row.tableLabel }}</span>
+                  <span class="why">{{ row.rationale }}</span>
+                </li>
+              }
+              @for (row of unplaceableRows(); track row.attendeeId) {
+                <li class="preview-row is-unplaceable">
+                  <span class="who">{{ row.name }} · no seat found</span>
+                  <span class="why">{{ row.reason }}</span>
+                </li>
+              }
+            </ul>
+            <div class="preview-actions">
+              <button
+                mat-flat-button
+                type="button"
+                class="seat-all"
+                [disabled]="current.assignments.length === 0"
+                (click)="seatAll()"
+              >
+                Seat all
+              </button>
+              <button mat-button type="button" class="dismiss" (click)="dismissPreview()">
+                Dismiss
+              </button>
+            </div>
+          </section>
+        }
+
+        <ul class="chips" aria-label="Unassigned guests">
+          @for (attendee of unassigned(); track attendee.id) {
+            <li>
+              <button
+                type="button"
+                class="chip"
+                [class.is-vip]="attendee.isVip"
+                [attr.data-attendee-id]="attendee.id"
+                [attr.aria-label]="'Seat ' + fullNameOf(attendee)"
+                [matMenuTriggerFor]="seatMenu"
+                [matMenuTriggerData]="{ attendee: attendee }"
+              >
+                <span class="chip-name">{{ fullNameOf(attendee) }}</span>
+                @if (attendee.isVip) {
+                  <span class="chip-vip">VIP</span>
+                }
+                <span class="chip-company">{{ attendee.company }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </mat-tab>
+</mat-tab-group>
+
+<mat-menu #seatMenu="matMenu" class="vg-seat-menu">
+  <ng-template matMenuContent let-attendee="attendee">
+    <p class="menu-title">Seat {{ fullNameOf(attendee) }} at</p>
+    @for (option of seatOptions(); track option.id) {
+      <button
+        mat-menu-item
+        type="button"
+        [attr.aria-label]="option.label + ', ' + option.open + ' open'"
+        (click)="seatAt(attendee, option.id)"
+      >
+        <span class="menu-table">{{ option.label }}</span>
+        <span class="menu-open vg-mono">{{ option.open }} open</span>
+      </button>
+    } @empty {
+      <button mat-menu-item type="button" disabled>No unpinned table has an open seat</button>
+    }
+  </ng-template>
+</mat-menu>
