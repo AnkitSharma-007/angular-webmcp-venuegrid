@@ -9,8 +9,9 @@
     "test": "ng test --no-watch",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "gate": "npm run format:check && npm run build && npm run test && npm run verify:apis",
-    "verify:apis": "node scripts/verify-experimental-apis.mjs"
+    "gate": "npm run format:check && npm run build && npm run test && npm run verify:apis && npm run verify:tokens",
+    "verify:apis": "node scripts/verify-experimental-apis.mjs",
+    "verify:tokens": "node scripts/verify-tokens.mjs"
   },
   "private": true,
   "packageManager": "npm@11.16.0",

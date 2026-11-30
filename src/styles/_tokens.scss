@@ -1,0 +1,86 @@
+// VenueGrid design tokens: the single source of color truth.
+// Drafting Vellum (light) and Graphite Blueprint (dark) define exactly the same names.
+// Components use var(--vg-*) only; raw hex values are allowed in this file alone.
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --vg-canvas-bg: #f7f5f0;
+  --vg-grid-major: #e6e1d6;
+  --vg-grid-minor: #d1c9b8;
+  --vg-surface: #ffffff;
+  --vg-surface-muted: #f1eee7;
+  --vg-glass: rgba(252, 251, 248, 0.9);
+  --vg-border: #ddd7ca;
+  --vg-ink: #181a1f;
+  --vg-ink-muted: #5a606b;
+  --vg-cobalt: #1b4fd8;
+  --vg-cobalt-soft: rgba(27, 79, 216, 0.1);
+  --vg-on-cobalt: #ffffff;
+  --vg-brass: #b47b19;
+  --vg-brass-soft: #fdf6e3;
+  --vg-brass-ink: #8a5a0b;
+  --vg-emerald: #157a56;
+  --vg-emerald-soft: #e6f5ee;
+  --vg-vermilion: #c83232;
+  --vg-vermilion-soft: #fcebeb;
+  --vg-agent: #0d9488;
+  --vg-agent-soft: rgba(13, 148, 136, 0.12);
+  --vg-agent-ink: #0f766e;
+  --vg-shadow-color: rgba(24, 26, 31, 0.14);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --vg-canvas-bg: #121417;
+  --vg-grid-major: #1f242b;
+  --vg-grid-minor: #2b313b;
+  --vg-surface: #191d22;
+  --vg-surface-muted: #22272f;
+  --vg-glass: rgba(25, 29, 34, 0.9);
+  --vg-border: #2c323d;
+  --vg-ink: #f3f1ec;
+  --vg-ink-muted: #9aa1ad;
+  --vg-cobalt: #60a5fa;
+  --vg-cobalt-soft: rgba(96, 165, 250, 0.16);
+  --vg-on-cobalt: #0b1220;
+  --vg-brass: #eab308;
+  --vg-brass-soft: rgba(234, 179, 8, 0.16);
+  --vg-brass-ink: #eab308;
+  --vg-emerald: #34d399;
+  --vg-emerald-soft: rgba(52, 211, 153, 0.14);
+  --vg-vermilion: #f87171;
+  --vg-vermilion-soft: rgba(248, 113, 113, 0.14);
+  --vg-agent: #2dd4bf;
+  --vg-agent-soft: rgba(45, 212, 191, 0.16);
+  --vg-agent-ink: #2dd4bf;
+  --vg-shadow-color: rgba(0, 0, 0, 0.45);
+}
+
+// Theme-invariant tokens.
+:root {
+  --vg-font-display: 'Space Grotesk', system-ui, sans-serif;
+  --vg-font-ui: 'DM Sans', system-ui, sans-serif;
+  --vg-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --vg-hud-height: 56px;
+  --vg-panel-width: 348px;
+  --vg-inspector-width: 420px;
+  --vg-form-card-width: 390px;
+
+  --vg-radius-sm: 6px;
+  --vg-radius-md: 10px;
+  --vg-radius-lg: 14px;
+  --vg-radius-pill: 999px;
+
+  --vg-space-1: 4px;
+  --vg-space-2: 8px;
+  --vg-space-3: 12px;
+  --vg-space-4: 16px;
+  --vg-space-5: 20px;
+  --vg-space-6: 24px;
+  --vg-space-7: 32px;
+  --vg-space-8: 40px;
+}

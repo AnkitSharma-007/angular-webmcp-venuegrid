@@ -1,0 +1,76 @@
+// Motion tokens and shared keyframes.
+// Inside the scaled SVG world group one CSS px equals one meter, so vg-shake uses 0.08px (8 cm).
+
+:root {
+  --vg-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --vg-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --vg-dur-fast: 120ms;
+  --vg-dur-base: 200ms;
+  --vg-dur-slow: 320ms;
+  --vg-dur-halo: 1800ms;
+}
+
+@keyframes vg-agent-halo {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+@keyframes vg-conflict-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes vg-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-0.08px);
+  }
+  40%,
+  80% {
+    transform: translateX(0.08px);
+  }
+}
+
+@keyframes vg-status-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  70% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@keyframes vg-rise-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --vg-dur-fast: 1ms;
+    --vg-dur-base: 1ms;
+    --vg-dur-slow: 1ms;
+  }
+}
