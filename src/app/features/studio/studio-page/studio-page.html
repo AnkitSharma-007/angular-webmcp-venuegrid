@@ -1,1 +1,13 @@
-<h1>Floor Studio</h1>
+<section class="canvas-region" aria-label="Floor plan">
+  <vg-floor-canvas />
+  <vg-canvas-toolbar />
+  <vg-agent-toast class="toast" />
+</section>
+
+<aside class="side-panel" aria-label="Table inspector and rule issues">
+  @if (floorPlan.focusedTable(); as table) {
+    <vg-table-inspector [table]="table" />
+  } @else {
+    <vg-rule-issues-panel />
+  }
+</aside>

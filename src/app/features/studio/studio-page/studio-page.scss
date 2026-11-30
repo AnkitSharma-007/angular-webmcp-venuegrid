@@ -1,0 +1,34 @@
+:host {
+  display: grid;
+  grid-template-columns: 1fr var(--vg-panel-width);
+  height: 100%;
+  min-height: 0;
+  background: var(--vg-canvas-bg);
+}
+
+// The dock and the toast position themselves against this box.
+.canvas-region {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+vg-canvas-toolbar {
+  bottom: 20px;
+}
+
+.toast {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  max-width: calc(50% - 20px);
+  pointer-events: none;
+}
+
+.side-panel {
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--vg-border);
+  background: var(--vg-surface);
+}
