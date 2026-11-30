@@ -84,3 +84,22 @@ export const AuditRecordSchema = z.strictObject({
   traceId: z.string().optional(),
   approval: z.enum(['approved', 'declined', 'cancelled']).optional(),
 });
+
+/** `venuegrid.v1.floorPlan`: the venue, its fixtures and the tables. */
+export const FloorPlanStateSchema = z.strictObject({
+  venue: VenueSchema,
+  fixtures: z.array(FixtureNodeSchema),
+  tables: z.array(TableNodeSchema),
+});
+
+/** `venuegrid.v1.attendees`: the roster and the pairing rules. */
+export const AttendeeStateSchema = z.strictObject({
+  attendees: z.array(AttendeeSchema),
+  rules: z.array(PairingRuleSchema),
+});
+
+/** `venuegrid.v1.ui`: canvas display preferences. */
+export const UiPrefsSchema = z.strictObject({
+  showClearances: z.boolean(),
+  showLabels: z.boolean(),
+});
