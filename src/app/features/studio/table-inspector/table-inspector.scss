@@ -1,0 +1,258 @@
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+}
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.head {
+  padding: var(--vg-space-3) var(--vg-space-4) var(--vg-space-3);
+  border-bottom: 1px solid var(--vg-border);
+}
+
+.head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.close {
+  margin-right: calc(var(--vg-space-2) * -1);
+  color: var(--vg-ink-muted);
+}
+
+.name {
+  margin: var(--vg-space-1) 0 var(--vg-space-2);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+// Teal means an agent can act here right now; it never marks the human's own selection.
+.tool-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vg-space-2);
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-agent-soft);
+  color: var(--vg-agent-ink);
+  font-family: var(--vg-font-mono);
+  font-size: 11px;
+}
+
+.tool-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-agent);
+  color: var(--vg-agent);
+  animation: vg-status-pulse 1.8s ease-out infinite;
+}
+
+.scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--vg-space-4);
+  min-height: 0;
+  padding: var(--vg-space-4);
+  overflow-y: auto;
+}
+
+.lock-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-2);
+  margin: 0;
+  padding: var(--vg-space-2) var(--vg-space-3);
+  border-radius: var(--vg-radius-sm);
+  background: var(--vg-brass-soft);
+  color: var(--vg-brass-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.lock-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.field {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--vg-space-1);
+  min-width: 0;
+}
+
+.field-row {
+  display: flex;
+  gap: var(--vg-space-3);
+}
+
+.field-label {
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-sm);
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+  font: inherit;
+  transition: border-color var(--vg-dur-fast) var(--vg-ease-standard);
+
+  &:hover:not(:disabled) {
+    border-color: var(--vg-ink-muted);
+  }
+
+  &:focus-visible {
+    border-color: var(--vg-cobalt);
+    outline-offset: 0;
+  }
+
+  &:disabled {
+    background: var(--vg-surface-muted);
+    color: var(--vg-ink-muted);
+    cursor: not-allowed;
+  }
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-1);
+}
+
+.step {
+  --mat-icon-button-state-layer-size: 32px;
+  --mat-icon-button-icon-size: 18px;
+
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-pill);
+  color: var(--vg-ink);
+}
+
+.capacity {
+  min-width: 2.5ch;
+  font-size: 15px;
+  text-align: center;
+}
+
+.slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 var(--vg-space-2) 0 var(--vg-space-3);
+}
+
+.occupancy {
+  margin: 0;
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+
+  &.is-over {
+    color: var(--vg-vermilion);
+  }
+}
+
+.switches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-1);
+}
+
+.guests-title {
+  margin: 0 0 var(--vg-space-2);
+}
+
+.guests-empty {
+  margin: 0;
+  color: var(--vg-ink-muted);
+  font-size: 13px;
+}
+
+.guest-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guest {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-1);
+  padding: var(--vg-space-1) 0;
+  border-bottom: 1px solid var(--vg-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.guest-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.guest-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.guest-meta {
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+}
+
+.guest-vip {
+  margin-right: var(--vg-space-1);
+  color: var(--vg-brass-ink);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.guest-pin,
+.guest-unassign {
+  --mat-icon-button-state-layer-size: 32px;
+  --mat-icon-button-icon-size: 18px;
+
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  color: var(--vg-ink-muted);
+}
+
+.guest-pin.is-on {
+  color: var(--vg-cobalt);
+}
+
+.remove {
+  align-self: flex-start;
+  color: var(--vg-vermilion);
+  font-weight: 600;
+
+  &:disabled {
+    color: var(--vg-ink-muted);
+  }
+}

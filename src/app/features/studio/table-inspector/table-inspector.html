@@ -1,0 +1,195 @@
+<section class="inspector" [attr.aria-label]="'Inspector for ' + table().label">
+  <header class="head">
+    <div class="head-row">
+      <span class="vg-eyebrow">Table inspector</span>
+      <button
+        mat-icon-button
+        type="button"
+        class="close"
+        aria-label="Close inspector"
+        (click)="clearFocus()"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <h2 class="name vg-display">{{ table().label }}</h2>
+    <p class="tool-badge">
+      <span class="tool-dot" aria-hidden="true"></span>
+      Ephemeral WebMCP Tool Active: {{ toolName }}
+    </p>
+  </header>
+
+  <div class="scroll">
+    @if (locked()) {
+      <p class="lock-hint" role="status">
+        <mat-icon class="lock-icon" aria-hidden="true">lock</mat-icon>
+        Unlock to edit
+      </p>
+    }
+
+    <div class="field">
+      <label class="field-label" for="vg-inspector-label">Label</label>
+      <input
+        #labelField
+        id="vg-inspector-label"
+        class="input"
+        type="text"
+        maxlength="40"
+        autocomplete="off"
+        [value]="table().label"
+        [disabled]="locked()"
+        (keydown.enter)="commitLabel(labelField)"
+        (keydown.escape)="revertLabel(labelField)"
+        (blur)="commitLabel(labelField)"
+      />
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label class="field-label" for="vg-inspector-x">X (m)</label>
+        <input
+          #xField
+          id="vg-inspector-x"
+          class="input vg-mono"
+          type="number"
+          step="0.05"
+          [attr.min]="range().minX"
+          [attr.max]="range().maxX"
+          [value]="table().x.toFixed(2)"
+          [disabled]="locked()"
+          (keydown.enter)="commitCoordinate('x', xField)"
+          (change)="commitCoordinate('x', xField)"
+        />
+      </div>
+      <div class="field">
+        <label class="field-label" for="vg-inspector-y">Y (m)</label>
+        <input
+          #yField
+          id="vg-inspector-y"
+          class="input vg-mono"
+          type="number"
+          step="0.05"
+          [attr.min]="range().minY"
+          [attr.max]="range().maxY"
+          [value]="table().y.toFixed(2)"
+          [disabled]="locked()"
+          (keydown.enter)="commitCoordinate('y', yField)"
+          (change)="commitCoordinate('y', yField)"
+        />
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label" id="vg-inspector-seats">Seats</span>
+      <div class="stepper" role="group" aria-labelledby="vg-inspector-seats">
+        <button
+          mat-icon-button
+          type="button"
+          class="step"
+          aria-label="Fewer seats"
+          [disabled]="locked() || table().capacity <= capacityMin"
+          (click)="stepCapacity(-1)"
+        >
+          <mat-icon>remove</mat-icon>
+        </button>
+        <span class="capacity vg-mono" aria-live="polite">{{ table().capacity }}</span>
+        <button
+          mat-icon-button
+          type="button"
+          class="step"
+          aria-label="More seats"
+          [disabled]="locked() || table().capacity >= capacityMax"
+          (click)="stepCapacity(1)"
+        >
+          <mat-icon>add</mat-icon>
+        </button>
+        <mat-slider
+          class="slider"
+          [min]="capacityMin"
+          [max]="capacityMax"
+          [step]="1"
+          [disabled]="locked()"
+        >
+          <input
+            #seatSlider
+            matSliderThumb
+            aria-label="Seats"
+            [value]="table().capacity"
+            (change)="setCapacity(seatSlider.valueAsNumber)"
+          />
+        </mat-slider>
+      </div>
+      <p class="occupancy vg-mono" [class.is-over]="overBy() > 0">
+        {{ guests().length }}/{{ table().capacity }} seated
+        @if (overBy() > 0) {
+          · {{ overBy() }} over capacity
+        }
+      </p>
+    </div>
+
+    <div class="switches">
+      <mat-slide-toggle
+        class="switch switch-vip"
+        [checked]="table().isVipZone"
+        [disabled]="locked()"
+        (change)="setVipZone($event.checked)"
+      >
+        VIP zone
+      </mat-slide-toggle>
+      <mat-slide-toggle
+        class="switch switch-pin"
+        [checked]="table().pinned"
+        (change)="setPinned($event.checked)"
+      >
+        Pin Table Lock
+      </mat-slide-toggle>
+    </div>
+
+    <section class="guests" aria-labelledby="vg-inspector-guests">
+      <h3 class="guests-title vg-eyebrow" id="vg-inspector-guests">Seated guests</h3>
+      @if (guests().length === 0) {
+        <p class="guests-empty">No one is seated here yet.</p>
+      } @else {
+        <ul class="guest-list">
+          @for (guest of guests(); track guest.id) {
+            <li class="guest" [attr.data-attendee-id]="guest.id">
+              <span class="guest-text">
+                <span class="guest-name">{{ fullNameOf(guest) }}</span>
+                <span class="guest-meta">
+                  @if (guest.isVip) {
+                    <span class="guest-vip">VIP</span>
+                  }
+                  {{ guest.role }}
+                </span>
+              </span>
+              <button
+                mat-icon-button
+                type="button"
+                class="guest-pin"
+                [class.is-on]="guest.pinned"
+                [attr.aria-pressed]="guest.pinned"
+                [attr.aria-label]="(guest.pinned ? 'Unpin ' : 'Pin ') + fullNameOf(guest)"
+                (click)="toggleGuestPin(guest)"
+              >
+                <mat-icon>{{ guest.pinned ? 'lock' : 'lock_open' }}</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                class="guest-unassign"
+                [attr.aria-label]="'Unassign ' + fullNameOf(guest)"
+                (click)="unassign(guest)"
+              >
+                <mat-icon>person_remove</mat-icon>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <button mat-button type="button" class="remove" [disabled]="locked()" (click)="removeTable()">
+      Remove table
+    </button>
+  </div>
+</section>
