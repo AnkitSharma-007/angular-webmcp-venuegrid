@@ -1,0 +1,66 @@
+<div class="clip">
+  @if (request(); as current) {
+    <section
+      #bar
+      class="bar"
+      tabindex="-1"
+      role="region"
+      aria-labelledby="vg-approval-eyebrow"
+      [attr.aria-hidden]="isOpen() ? null : 'true'"
+      [attr.inert]="isOpen() ? null : ''"
+    >
+      <div class="summary">
+        <p class="vg-eyebrow eyebrow" id="vg-approval-eyebrow">
+          <span class="pulse" aria-hidden="true"></span>
+          Organizer Sign-Off Required
+        </p>
+        <h2 class="headline vg-display">{{ current.headline }}</h2>
+        <p class="consequence">{{ current.consequence }}</p>
+      </div>
+
+      <ul class="items" aria-label="Proposed changes">
+        @for (item of current.items; track $index) {
+          <li class="chip">
+            <span class="chip-label">{{ item.label }}</span>
+            @if (item.detail) {
+              <span class="chip-detail">{{ item.detail }}</span>
+            }
+          </li>
+        }
+      </ul>
+
+      <div class="decision">
+        <input
+          #reason
+          class="reason"
+          type="text"
+          placeholder="Reason if declining..."
+          aria-label="Reason if declining"
+          [maxLength]="maxNote"
+          [value]="note()"
+          (input)="note.set(reason.value)"
+          (keydown.enter)="decline(current)"
+        />
+        <div class="buttons">
+          <button
+            type="button"
+            class="button button-approve"
+            [disabled]="!canDecide()"
+            (click)="approve(current)"
+          >
+            Approve &amp; Commit
+          </button>
+          <button
+            type="button"
+            class="button button-decline"
+            [disabled]="!canDecide()"
+            (click)="decline(current)"
+          >
+            Decline
+          </button>
+        </div>
+        <p class="progress vg-mono">1 of {{ pendingCount() }} pending</p>
+      </div>
+    </section>
+  }
+</div>

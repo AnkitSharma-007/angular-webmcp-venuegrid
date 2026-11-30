@@ -1,0 +1,156 @@
+// Row 2 of the shell: collapses to zero height until a request is waiting.
+:host {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--vg-dur-slow) var(--vg-ease-emphasized);
+  background: var(--vg-surface);
+  border-bottom: 0 solid var(--vg-border);
+
+  &.is-open {
+    grid-template-rows: 1fr;
+    border-bottom-width: 1px;
+  }
+}
+
+.clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 1.4fr) minmax(280px, auto);
+  align-items: start;
+  gap: var(--vg-space-4);
+  padding: var(--vg-space-3) var(--vg-space-4) var(--vg-space-3) var(--vg-space-5);
+  animation: vg-rise-in var(--vg-dur-slow) var(--vg-ease-emphasized);
+
+  // Brass to agent teal: the organizer is asked to sign off on what an agent proposes.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: linear-gradient(var(--vg-brass), var(--vg-agent));
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-2);
+  margin: 0;
+}
+
+.pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vg-brass);
+  color: var(--vg-brass);
+  animation: vg-status-pulse 1.6s ease-out infinite;
+}
+
+.headline {
+  margin: var(--vg-space-1) 0 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.consequence {
+  margin: var(--vg-space-1) 0 0;
+  color: var(--vg-ink-muted);
+}
+
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vg-space-2);
+  max-height: 96px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chip {
+  display: grid;
+  gap: 2px;
+  padding: var(--vg-space-1) var(--vg-space-3);
+  background: var(--vg-surface-muted);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-md);
+}
+
+.chip-label {
+  font-weight: 500;
+}
+
+.chip-detail {
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+}
+
+.decision {
+  display: grid;
+  gap: var(--vg-space-2);
+}
+
+.reason {
+  height: 32px;
+  padding: 0 var(--vg-space-3);
+  background: var(--vg-surface);
+  color: var(--vg-ink);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-pill);
+  font: 400 13px/1 var(--vg-font-ui);
+
+  &::placeholder {
+    color: var(--vg-ink-muted);
+  }
+}
+
+.buttons {
+  display: flex;
+  gap: var(--vg-space-2);
+}
+
+.button {
+  flex: 1;
+  height: 32px;
+  padding: 0 var(--vg-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--vg-radius-pill);
+  font: 500 13px/1 var(--vg-font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity var(--vg-dur-fast) var(--vg-ease-standard);
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.button-approve {
+  background: var(--vg-cobalt);
+  color: var(--vg-on-cobalt);
+}
+
+.button-decline {
+  background: transparent;
+  border-color: var(--vg-vermilion);
+  color: var(--vg-vermilion);
+}
+
+.progress {
+  margin: 0;
+  color: var(--vg-ink-muted);
+  font-size: 12px;
+  text-align: right;
+}

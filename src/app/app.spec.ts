@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, model } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { ApprovalBar } from './shell/approval-bar/approval-bar';
 import { StudioHud } from './shell/studio-hud/studio-hud';
 
 @Component({
@@ -13,22 +14,29 @@ class StubStudioHud {
   readonly inspectorOpen = model(false);
 }
 
+@Component({
+  selector: 'vg-approval-bar',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class StubApprovalBar {}
+
 describe('App', () => {
   function create() {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     TestBed.overrideComponent(App, {
-      remove: { imports: [StudioHud] },
-      add: { imports: [StubStudioHud] },
+      remove: { imports: [StudioHud, ApprovalBar] },
+      add: { imports: [StubStudioHud, StubApprovalBar] },
     });
     return TestBed.createComponent(App);
   }
 
-  it('renders the HUD, the approval row and the router outlet inside the shell grid', async () => {
+  it('renders the HUD, the approval bar and the router outlet inside the shell grid', async () => {
     const fixture = create();
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('vg-studio-hud')).not.toBeNull();
-    expect(host.querySelector('.approval-row')).not.toBeNull();
+    expect(host.querySelector('vg-approval-bar')).not.toBeNull();
     expect(host.querySelector('mat-sidenav-container router-outlet')).not.toBeNull();
   });
 
