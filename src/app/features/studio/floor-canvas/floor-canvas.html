@@ -1,0 +1,263 @@
+<svg class="vg-canvas" role="group" [attr.aria-label]="ariaLabel()">
+  <!-- Layer 0: shared definitions -->
+  <defs>
+    <pattern
+      [attr.id]="ids.minor"
+      x="-0.125"
+      y="-0.125"
+      width="0.25"
+      height="0.25"
+      patternUnits="userSpaceOnUse"
+    >
+      <circle class="vg-grid-dot" cx="0.125" cy="0.125" r="0.018" />
+    </pattern>
+    <pattern
+      [attr.id]="ids.major"
+      x="-0.5"
+      y="-0.5"
+      width="1"
+      height="1"
+      patternUnits="userSpaceOnUse"
+    >
+      <path class="vg-grid-line" d="M0.5 0V1M0 0.5H1" />
+    </pattern>
+    <pattern
+      [attr.id]="ids.hatch"
+      width="0.15"
+      height="0.15"
+      patternUnits="userSpaceOnUse"
+      patternTransform="rotate(45)"
+    >
+      <path class="vg-hatch-line" d="M0 0V0.15" />
+    </pattern>
+    <filter [attr.id]="ids.shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow class="vg-shadow-flood" dx="0" dy="0.04" stdDeviation="0.06" />
+    </filter>
+    <clipPath [attr.id]="ids.clip">
+      <rect x="0" y="0" [attr.width]="venue().widthMeters" [attr.height]="venue().heightMeters" />
+    </clipPath>
+  </defs>
+
+  <g class="vg-world" [attr.transform]="worldTransform()">
+    <!-- Layer 1: paper, minor dots, major lines -->
+    <g class="vg-layer-grid">
+      <rect
+        class="vg-paper"
+        x="0"
+        y="0"
+        [attr.width]="venue().widthMeters"
+        [attr.height]="venue().heightMeters"
+      />
+      <rect
+        x="0"
+        y="0"
+        [attr.width]="venue().widthMeters"
+        [attr.height]="venue().heightMeters"
+        [attr.fill]="'url(#' + ids.minor + ')'"
+        [attr.clip-path]="'url(#' + ids.clip + ')'"
+      />
+      <rect
+        x="0"
+        y="0"
+        [attr.width]="venue().widthMeters"
+        [attr.height]="venue().heightMeters"
+        [attr.fill]="'url(#' + ids.major + ')'"
+        [attr.clip-path]="'url(#' + ids.clip + ')'"
+      />
+    </g>
+
+    <!-- Layer 2: walls, ticks, labels, watermark -->
+    <g class="vg-layer-rulers">
+      <rect
+        class="vg-wall-outer"
+        x="-0.14"
+        y="-0.14"
+        [attr.width]="venue().widthMeters + 0.28"
+        [attr.height]="venue().heightMeters + 0.28"
+      />
+      <rect
+        class="vg-wall-inner"
+        x="0"
+        y="0"
+        [attr.width]="venue().widthMeters"
+        [attr.height]="venue().heightMeters"
+      />
+      <path class="vg-tick" [attr.d]="rulers().topTicks" />
+      <path class="vg-tick" [attr.d]="rulers().leftTicks" />
+      @for (label of rulers().topLabels; track label.x) {
+        <text class="vg-ruler-label" [attr.x]="label.x" y="-0.52" text-anchor="middle">
+          {{ label.text }}
+        </text>
+      }
+      @for (label of rulers().leftLabels; track label.y) {
+        <text class="vg-ruler-label" x="-0.52" [attr.y]="label.y" dy="0.09" text-anchor="end">
+          {{ label.text }}
+        </text>
+      }
+      <text
+        class="vg-watermark"
+        [attr.x]="venue().widthMeters"
+        [attr.y]="venue().heightMeters + 0.62"
+        text-anchor="end"
+      >
+        {{ watermark() }}
+      </text>
+    </g>
+
+    <!-- Layer 3: stage, bar, entrance, pillar -->
+    <g class="vg-layer-fixtures">
+      @for (f of fixtureViews(); track f.id) {
+        <g class="vg-fixture" [attr.data-fixture-id]="f.id" [attr.data-kind]="f.kind">
+          @if (f.buffer; as buffer) {
+            <rect
+              class="vg-entrance-buffer"
+              [attr.x]="buffer.x"
+              [attr.y]="buffer.y"
+              [attr.width]="buffer.width"
+              [attr.height]="buffer.height"
+              rx="1.5"
+              [attr.clip-path]="'url(#' + ids.clip + ')'"
+            />
+          }
+          @if (f.door; as door) {
+            <g [attr.transform]="door.transform">
+              <rect
+                class="vg-wall-gap"
+                [attr.x]="door.gap.x"
+                [attr.y]="door.gap.y"
+                [attr.width]="door.gap.width"
+                [attr.height]="door.gap.height"
+              />
+              <path class="vg-door-leaf" [attr.d]="door.leaves" />
+              <path class="vg-door-swing" [attr.d]="door.arcs" />
+            </g>
+          } @else {
+            <rect
+              class="vg-fixture-body"
+              [class.vg-hatched]="f.kind === 'pillar'"
+              [attr.x]="f.box.x"
+              [attr.y]="f.box.y"
+              [attr.width]="f.box.width"
+              [attr.height]="f.box.height"
+              [attr.fill]="f.kind === 'pillar' ? 'url(#' + ids.hatch + ')' : null"
+            />
+          }
+          @if (f.louvers) {
+            <path class="vg-louver" [attr.d]="f.louvers" />
+          }
+          @for (stool of f.stools; track $index) {
+            <circle class="vg-stool" [attr.cx]="stool.x" [attr.cy]="stool.y" r="0.16" />
+          }
+          @if (showLabels()) {
+            <text
+              class="vg-fixture-label"
+              [attr.x]="f.labelAt.x"
+              [attr.y]="f.labelAt.y"
+              text-anchor="middle"
+              dy="0.08"
+            >
+              {{ f.label }}
+            </text>
+          }
+        </g>
+      }
+    </g>
+
+    <!-- Layer 5: tables -->
+    <g class="vg-layer-tables">
+      @for (t of tableViews(); track t.id) {
+        <g
+          class="vg-table"
+          role="button"
+          tabindex="0"
+          [attr.data-table-id]="t.id"
+          [attr.transform]="t.transform"
+          [attr.aria-label]="t.ariaLabel"
+          [attr.aria-pressed]="t.focused"
+          [class.is-focused]="t.focused"
+          [class.is-pinned]="t.pinned"
+          [class.is-vip]="t.vip"
+          [class.is-over]="t.overCapacity"
+        >
+          <g class="vg-table-art">
+            <g class="vg-table-body" [attr.filter]="'url(#' + ids.shadow + ')'">
+              <ng-container *ngTemplateOutlet="shape; context: { $implicit: t.body }" />
+            </g>
+            @if (t.vipPath) {
+              <path class="vg-vip-accent" [attr.d]="t.vipPath" />
+            }
+            <g class="vg-focus-ring">
+              <ng-container *ngTemplateOutlet="shape; context: { $implicit: t.focusRing }" />
+            </g>
+            @if (t.highlighted) {
+              <g class="vg-highlight-ring">
+                <ng-container *ngTemplateOutlet="shape; context: { $implicit: t.highlightRing }" />
+              </g>
+            }
+            <text class="vg-table-code" x="0" y="-0.1" text-anchor="middle" dy="0.15">
+              {{ t.code }}
+            </text>
+            <text
+              class="vg-table-ratio"
+              [class.is-over]="t.overCapacity"
+              x="0"
+              y="0.3"
+              text-anchor="middle"
+              dy="0.09"
+            >
+              {{ t.ratio }}
+            </text>
+            @if (t.pinned) {
+              <g class="vg-lock-badge" transform="translate(0 -0.5)">
+                <rect x="-0.09" y="-0.01" width="0.18" height="0.12" rx="0.02" />
+                <path [attr.d]="lockShackle" />
+              </g>
+            }
+          </g>
+        </g>
+      }
+    </g>
+
+    <!-- Layer 6: chairs -->
+    <g class="vg-layer-chairs">
+      @for (set of chairSets(); track set.tableId) {
+        <g
+          class="vg-chair-set"
+          [attr.data-chairs-for]="set.tableId"
+          [attr.transform]="set.transform"
+        >
+          @for (chair of set.chairs; track chair.index) {
+            <g
+              class="vg-chair"
+              [class.is-open]="chair.open"
+              [class.is-vip]="chair.vip"
+              [class.is-overflow]="chair.overflow"
+              [class.is-pinned-attendee]="chair.pinnedAttendee"
+            >
+              <title>{{ chair.name }}</title>
+              @if (chair.pinnedAttendee) {
+                <circle class="vg-lock-ring" [attr.cx]="chair.x" [attr.cy]="chair.y" r="0.24" />
+              }
+              <circle class="vg-chair-seat" [attr.cx]="chair.x" [attr.cy]="chair.y" r="0.17" />
+            </g>
+          }
+        </g>
+      }
+    </g>
+  </g>
+
+  <!-- One circle or rounded rectangle; it must live inside the svg so its elements are svg elements -->
+  <ng-template #shape let-outline>
+    @if (outline.round) {
+      <circle cx="0" cy="0" [attr.r]="outline.r" />
+    } @else {
+      <rect
+        [attr.x]="outline.x"
+        [attr.y]="outline.y"
+        [attr.width]="outline.width"
+        [attr.height]="outline.height"
+        [attr.rx]="outline.rx"
+      />
+    }
+  </ng-template>
+</svg>

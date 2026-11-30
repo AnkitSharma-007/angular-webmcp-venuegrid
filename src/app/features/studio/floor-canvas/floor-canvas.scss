@@ -1,0 +1,266 @@
+// The floor plan. Inside the scaled world group one CSS px of a font size or a translate is one
+// meter; strokes use `non-scaling-stroke`, so their widths below are real screen px.
+
+:host {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--vg-canvas-bg);
+  touch-action: none;
+  user-select: none;
+}
+
+.vg-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.vg-world * {
+  vector-effect: non-scaling-stroke;
+}
+
+// Layer 0 patterns are drawn in meters, so their line widths are too.
+.vg-grid-dot {
+  fill: var(--vg-grid-minor);
+}
+
+.vg-grid-line {
+  fill: none;
+  stroke: var(--vg-grid-major);
+  stroke-width: 0.02px;
+}
+
+.vg-hatch-line {
+  stroke: var(--vg-ink-muted);
+  stroke-width: 0.02px;
+}
+
+.vg-shadow-flood {
+  flood-color: var(--vg-shadow-color);
+}
+
+.vg-paper {
+  fill: var(--vg-canvas-bg);
+}
+
+// Layer 2: walls, ticks and labels
+.vg-wall-outer {
+  fill: none;
+  stroke: var(--vg-ink);
+  stroke-width: 2px;
+}
+
+.vg-wall-inner {
+  fill: none;
+  stroke: var(--vg-ink-muted);
+  stroke-width: 1px;
+}
+
+.vg-tick {
+  fill: none;
+  stroke: var(--vg-ink-muted);
+  stroke-width: 1px;
+}
+
+.vg-ruler-label,
+.vg-watermark {
+  fill: var(--vg-ink-muted);
+  font: 400 0.26px var(--vg-font-mono);
+  pointer-events: none;
+}
+
+.vg-watermark {
+  font-size: 0.3px;
+  opacity: 0.55;
+}
+
+// Layer 3: fixtures
+.vg-fixture-body {
+  stroke: var(--vg-ink);
+  stroke-width: 1.5px;
+
+  &:not(.vg-hatched) {
+    fill: var(--vg-surface-muted);
+  }
+}
+
+.vg-louver {
+  fill: none;
+  stroke: var(--vg-ink-muted);
+  stroke-width: 1px;
+  opacity: 0.6;
+}
+
+.vg-stool {
+  fill: var(--vg-surface);
+  stroke: var(--vg-ink);
+  stroke-width: 1px;
+}
+
+.vg-entrance-buffer {
+  fill: none;
+  stroke: var(--vg-ink-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 5 4;
+  opacity: 0.5;
+}
+
+.vg-wall-gap {
+  fill: var(--vg-canvas-bg);
+  stroke: none;
+}
+
+.vg-door-leaf {
+  fill: none;
+  stroke: var(--vg-ink);
+  stroke-width: 1.5px;
+}
+
+.vg-door-swing {
+  fill: none;
+  stroke: var(--vg-ink-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 3 3;
+}
+
+.vg-fixture-label {
+  fill: var(--vg-ink-muted);
+  font: 600 0.22px var(--vg-font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+// Layer 5: tables
+.vg-table {
+  cursor: grab;
+  outline: none;
+}
+
+.vg-table-body > * {
+  fill: var(--vg-surface);
+  stroke: var(--vg-ink);
+  stroke-width: 1.5px;
+  transition: stroke-width var(--vg-dur-fast) var(--vg-ease-standard);
+}
+
+.vg-table:hover .vg-table-body > *,
+.vg-table:focus-visible .vg-table-body > * {
+  stroke-width: 2px;
+}
+
+.vg-vip-accent {
+  fill: none;
+  stroke: var(--vg-brass);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+// Human focus is always cobalt (R6.10 row 12).
+.vg-focus-ring {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--vg-dur-fast) var(--vg-ease-standard);
+
+  > * {
+    fill: none;
+    stroke: var(--vg-cobalt);
+    stroke-width: 2px;
+  }
+}
+
+.is-focused .vg-focus-ring {
+  opacity: 1;
+}
+
+.vg-highlight-ring {
+  pointer-events: none;
+  animation: vg-highlight 2.4s ease-out both;
+
+  > * {
+    fill: var(--vg-cobalt-soft);
+    stroke: var(--vg-cobalt);
+    stroke-width: 1.5px;
+  }
+}
+
+@keyframes vg-highlight {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  60% {
+    opacity: 1;
+  }
+}
+
+.vg-table-code,
+.vg-table-ratio {
+  pointer-events: none;
+}
+
+.vg-table-code {
+  fill: var(--vg-ink);
+  font: 600 0.42px var(--vg-font-display);
+}
+
+.vg-table-ratio {
+  fill: var(--vg-ink-muted);
+  font: 500 0.26px var(--vg-font-mono);
+
+  &.is-over {
+    fill: var(--vg-vermilion);
+  }
+}
+
+.vg-lock-badge {
+  pointer-events: none;
+
+  rect {
+    fill: var(--vg-ink);
+  }
+
+  path {
+    fill: none;
+    stroke: var(--vg-ink);
+    stroke-width: 1.5px;
+  }
+}
+
+// Layer 6: chairs
+.vg-chair {
+  pointer-events: none;
+}
+
+.vg-chair-seat {
+  fill: var(--vg-cobalt);
+}
+
+.vg-chair.is-vip .vg-chair-seat {
+  fill: var(--vg-brass);
+}
+
+.vg-chair.is-open .vg-chair-seat {
+  fill: var(--vg-surface);
+  stroke: var(--vg-ink-muted);
+  stroke-width: 1px;
+  stroke-dasharray: 3 2;
+}
+
+.vg-chair.is-overflow .vg-chair-seat {
+  fill: var(--vg-vermilion-soft);
+  stroke: var(--vg-vermilion);
+  stroke-width: 1.5px;
+  stroke-dasharray: none;
+}
+
+.vg-lock-ring {
+  fill: none;
+  stroke: var(--vg-ink);
+  stroke-width: 1px;
+}
