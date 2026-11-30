@@ -19,6 +19,7 @@ import { AttendeeStore } from '../../../core/state/attendee-store';
 import { FloorPlanStore } from '../../../core/state/floor-plan-store';
 import { LayoutAnalysis } from '../../../core/state/layout-analysis';
 import { StudioCommands } from '../../../core/state/studio-commands';
+import { ActivityTimeline } from '../activity-timeline/activity-timeline';
 
 interface IssueCard {
   id: string;
@@ -53,6 +54,7 @@ interface PreviewRow {
 @Component({
   selector: 'vg-rule-issues-panel',
   imports: [
+    ActivityTimeline,
     MatButton,
     MatIcon,
     MatMenu,

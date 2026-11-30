@@ -1,0 +1,26 @@
+@if (rows().length === 0) {
+  <p class="empty">Changes you or an agent make will appear here, newest first.</p>
+} @else {
+  <ol class="rows" aria-label="Activity, newest first">
+    @for (row of rows(); track row.id) {
+      <li class="row" [class.is-undone]="row.isUndone" [attr.data-actor]="row.actor">
+        <span class="actor" [attr.data-actor]="row.actor">{{ row.actorLabel }}</span>
+        <div class="body">
+          <p class="label">{{ row.label }}</p>
+          @if (row.detail) {
+            <p class="detail">{{ row.detail }}</p>
+          }
+          <p class="meta">
+            <span class="when vg-mono">{{ row.when }}</span>
+            @if (row.isUndone) {
+              <span class="undone">Undone</span>
+            }
+          </p>
+        </div>
+        @if (row.canUndo) {
+          <button mat-button type="button" class="undo" (click)="undo()">Undo</button>
+        }
+      </li>
+    }
+  </ol>
+}

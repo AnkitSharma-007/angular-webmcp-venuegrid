@@ -1,10 +1,19 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideVgTestingCore } from '../../../../testing/testing-providers';
 import { AttendeeStore } from '../../../core/state/attendee-store';
 import { FloorPlanStore } from '../../../core/state/floor-plan-store';
 import { LayoutAnalysis } from '../../../core/state/layout-analysis';
 import { StudioCommands } from '../../../core/state/studio-commands';
+import { ActivityTimeline } from '../activity-timeline/activity-timeline';
 import { RuleIssuesPanel } from './rule-issues-panel';
+
+@Component({
+  selector: 'vg-activity-timeline',
+  template: '<p class="timeline-stub">timeline</p>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TimelineStub {}
 
 describe('RuleIssuesPanel', () => {
   let fixture: ComponentFixture<RuleIssuesPanel>;
@@ -22,6 +31,10 @@ describe('RuleIssuesPanel', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...provideVgTestingCore()] });
+    TestBed.overrideComponent(RuleIssuesPanel, {
+      remove: { imports: [ActivityTimeline] },
+      add: { imports: [TimelineStub] },
+    });
     floorPlan = TestBed.inject(FloorPlanStore);
     roster = TestBed.inject(AttendeeStore);
     commands = TestBed.inject(StudioCommands);
@@ -192,6 +205,17 @@ describe('RuleIssuesPanel', () => {
 
       expect(tabLabels()[1]).toBe('Unassigned (0)');
       expect(text(host.querySelector('.empty'))).toBe('Everyone has a seat.');
+    });
+  });
+
+  describe('Activity tab', () => {
+    it('hosts the shared activity timeline as the third tab', async () => {
+      expect(tabLabels()).toEqual(['Rule Issues (4)', 'Unassigned (3)', 'Activity']);
+      expect(host.querySelector('.timeline-stub')).toBeNull();
+
+      await openTab(2);
+
+      expect(host.querySelector('.timeline-stub')).not.toBeNull();
     });
   });
 
