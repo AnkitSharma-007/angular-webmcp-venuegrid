@@ -1,2 +1,20 @@
-<main class="vg-boot">VenueGrid Studio</main>
-<router-outlet />
+<vg-studio-hud [(inspectorOpen)]="inspectorOpen" />
+
+<div class="approval-row"></div>
+
+<mat-sidenav-container class="shell">
+  <mat-sidenav
+    class="inspector"
+    position="end"
+    [mode]="sidenavMode()"
+    [opened]="inspectorOpen()"
+    (closedStart)="inspectorOpen.set(false)"
+  >
+    <aside class="inspector-slot" aria-label="WebMCP Inspector">
+      <span class="vg-eyebrow">WebMCP Inspector</span>
+    </aside>
+  </mat-sidenav>
+  <mat-sidenav-content>
+    <router-outlet />
+  </mat-sidenav-content>
+</mat-sidenav-container>

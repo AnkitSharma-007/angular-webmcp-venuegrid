@@ -1,0 +1,15 @@
+:host {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+}
+
+.cell-filled {
+  fill: var(--vg-cobalt);
+}
+
+.cell-line {
+  fill: none;
+  stroke: var(--vg-ink);
+  stroke-width: 1.5;
+}

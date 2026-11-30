@@ -106,3 +106,6 @@ export const UiPrefsSchema = z.strictObject({
   showClearances: z.boolean(),
   showLabels: z.boolean(),
 });
+
+/** `venuegrid.v1.theme`: the chosen color theme. */
+export const ThemeSchema = z.enum(['light', 'dark']);

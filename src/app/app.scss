@@ -1,0 +1,28 @@
+:host {
+  display: grid;
+  grid-template-rows: var(--vg-hud-height) auto 1fr;
+  height: 100dvh;
+  min-width: 1024px;
+  background: var(--vg-canvas-bg);
+  color: var(--vg-ink);
+}
+
+.approval-row {
+  min-height: 0;
+}
+
+.shell {
+  min-height: 0;
+  background: var(--vg-canvas-bg);
+}
+
+.inspector {
+  width: var(--vg-inspector-width);
+  max-width: 100vw;
+  border-left: 1px solid var(--vg-border);
+  background: var(--vg-surface);
+}
+
+.inspector-slot {
+  padding: var(--vg-space-4);
+}

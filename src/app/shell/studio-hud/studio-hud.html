@@ -1,0 +1,167 @@
+<header class="hud">
+  <div class="hud-left">
+    <a class="brand" routerLink="/studio" aria-label="VenueGrid Studio, home">
+      <vg-brand-mark />
+      <span class="brand-name vg-display">VenueGrid</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      @for (link of navLinks; track link.path) {
+        <a
+          class="pill nav-pill"
+          [routerLink]="link.path"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          >{{ link.label }}</a
+        >
+      }
+    </nav>
+  </div>
+
+  <div class="hud-center">
+    <button
+      type="button"
+      class="pill health-pill"
+      [class.is-clear]="isClear()"
+      [attr.aria-label]="healthAriaLabel()"
+      (click)="openIssues()"
+    >
+      <span class="dot" aria-hidden="true"></span>
+      @for (text of [healthText()]; track text) {
+        <span class="health-text">{{ text }}</span>
+      }
+    </button>
+  </div>
+
+  <div class="hud-right">
+    <div class="policy">
+      <button
+        #policyPill
+        type="button"
+        class="pill policy-pill"
+        cdkOverlayOrigin
+        #policyOrigin="cdkOverlayOrigin"
+        [class.is-active]="policyActive()"
+        [attr.aria-label]="'Session policy: ' + tierLabel() + '. Show what the agent can do'"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="popoverOpen()"
+        (click)="togglePolicyPopover()"
+      >
+        <span class="dot" aria-hidden="true"></span>
+        <span aria-hidden="true"
+          >{{ tierLabel() }} · <span class="vg-mono policy-time">{{ policyStatus() }}</span></span
+        >
+      </button>
+      <span class="visually-hidden" aria-live="polite">{{ policyAnnouncement() }}</span>
+    </div>
+
+    <ng-template
+      cdkConnectedOverlay
+      [cdkConnectedOverlayOrigin]="policyOrigin"
+      [cdkConnectedOverlayOpen]="popoverOpen()"
+      [cdkConnectedOverlayPositions]="popoverPositions"
+      (overlayOutsideClick)="closePopoverOnOutsideClick($event, policyPill)"
+      (overlayKeydown)="closePopoverOnEscape($event, policyPill)"
+      (detach)="closePopover()"
+    >
+      <div
+        class="popover"
+        role="dialog"
+        aria-labelledby="vg-policy-title"
+        cdkTrapFocus
+        [cdkTrapFocusAutoCapture]="true"
+      >
+        <header class="popover-head">
+          <span class="vg-eyebrow">Agent session</span>
+          <h2 id="vg-policy-title" class="popover-title vg-display">{{ tierLabel() }}</h2>
+          <p class="popover-status">
+            <span class="dot" [class.is-active]="policyActive()" aria-hidden="true"></span>
+            <span class="vg-mono">{{ policyStatus() }}</span>
+          </p>
+        </header>
+
+        <section class="popover-section" aria-labelledby="vg-policy-can">
+          <h3 id="vg-policy-can" class="vg-eyebrow">Agent can</h3>
+          <ul class="lines">
+            @for (line of policyLists().can; track line.label) {
+              <li>{{ line.label }}</li>
+            } @empty {
+              <li class="none">Nothing right now</li>
+            }
+          </ul>
+        </section>
+
+        <section class="popover-section" aria-labelledby="vg-policy-ask">
+          <h3 id="vg-policy-ask" class="vg-eyebrow">Needs your approval</h3>
+          <ul class="lines">
+            @for (line of policyLists().needsApproval; track line.label) {
+              <li>
+                {{ line.label }}
+                @if (line.note) {
+                  <span class="note">({{ line.note }})</span>
+                }
+              </li>
+            } @empty {
+              <li class="none">Nothing right now</li>
+            }
+          </ul>
+        </section>
+
+        <section class="popover-section" aria-labelledby="vg-policy-blocked">
+          <h3 id="vg-policy-blocked" class="vg-eyebrow">Blocked</h3>
+          <ul class="lines">
+            @for (line of policyLists().blocked; track line.label) {
+              <li>{{ line.label }}</li>
+            } @empty {
+              <li class="none">Nothing is blocked</li>
+            }
+          </ul>
+        </section>
+
+        <footer class="popover-actions">
+          <button type="button" class="action action-primary" (click)="extendPolicy()">
+            Extend 15 min
+          </button>
+          <button
+            type="button"
+            class="action action-danger"
+            [disabled]="!policyActive()"
+            (click)="revokePolicy()"
+          >
+            Revoke now
+          </button>
+          <button type="button" class="action action-link" (click)="openAccessControls()">
+            Open Access Controls
+          </button>
+        </footer>
+      </div>
+    </ng-template>
+
+    <button
+      mat-icon-button
+      type="button"
+      class="theme-button"
+      [attr.aria-label]="isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+      (click)="toggleTheme()"
+    >
+      <mat-icon>{{ isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+    </button>
+
+    <button
+      type="button"
+      class="pill webmcp-pill"
+      [attr.aria-pressed]="inspectorOpen()"
+      [attr.aria-label]="'WebMCP Inspector, ' + toolCount() + ' tools. ' + runtimeTooltip()"
+      [matTooltip]="runtimeTooltip()"
+      (click)="toggleInspector()"
+    >
+      <span
+        class="dot"
+        [class.is-native]="runtimeMode() === 'native'"
+        [class.is-polyfill]="runtimeMode() === 'polyfill'"
+        [class.is-unavailable]="runtimeMode() === 'unavailable'"
+        aria-hidden="true"
+      ></span>
+      <span>WebMCP · {{ toolCount() }}</span>
+    </button>
+  </div>
+</header>
