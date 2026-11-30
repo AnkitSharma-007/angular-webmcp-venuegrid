@@ -1,10 +1,12 @@
 import { fullName, type Attendee, type PairingRule } from '../domain/attendee';
 import type {
   FixtureNode,
+  Point2D,
   QuickFix,
   RuleViolation,
   RuleViolationCode,
   TableNode,
+  TableShape,
   VenueDimensions,
 } from '../domain/venue';
 import {
@@ -579,4 +581,51 @@ function vipOutsideZone(input: LayoutInput): RuleViolation[] {
     );
   }
   return result;
+}
+
+// Placement ----------------------------------------------------------------------------
+
+const PLACEMENT_STEP = 0.5;
+const PROBE_ID = '__placement_probe__';
+
+/**
+ * The first spot where a new table of this shape and size adds no violation, or `null` when the room
+ * has none. Candidates are table centers on a 0.5 m grid, scanned row by row (north to south, then
+ * west to east) from the smallest legal center. The probe is empty, so only the spatial rules can
+ * reject a spot: bounds, walkways, overlaps and fixtures.
+ */
+export function findOpenPlacement(
+  input: LayoutInput,
+  shape: TableShape,
+  widthMeters: number,
+  heightMeters: number,
+): Point2D | null {
+  const probe: TableNode = {
+    id: PROBE_ID,
+    label: 'New Table',
+    shape,
+    x: 0,
+    y: 0,
+    widthMeters,
+    heightMeters,
+    capacity: 2,
+    isVipZone: false,
+    pinned: false,
+  };
+  const range = legalCenterRange(probe, input.venue);
+  const columns = Math.floor((range.maxX - range.minX) / PLACEMENT_STEP + EPS);
+  const rows = Math.floor((range.maxY - range.minY) / PLACEMENT_STEP + EPS);
+
+  for (let row = 0; row <= rows; row++) {
+    for (let column = 0; column <= columns; column++) {
+      const x = round2(range.minX + column * PLACEMENT_STEP);
+      const y = round2(range.minY + row * PLACEMENT_STEP);
+      const violations = evaluateLayoutRules({
+        ...input,
+        tables: [...input.tables, { ...probe, x, y }],
+      });
+      if (!violations.some((v) => v.entityIds.includes(PROBE_ID))) return { x, y };
+    }
+  }
+  return null;
 }

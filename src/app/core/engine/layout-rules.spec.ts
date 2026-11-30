@@ -6,6 +6,7 @@ import {
   bestTargetTable,
   evaluateLayoutRules,
   evaluatePairingRule,
+  findOpenPlacement,
   occupancyMap,
   openSeatList,
   openSeats,
@@ -1000,5 +1001,60 @@ describe('layout rules: summit gala shaped input', () => {
       }
     }
     expect(evaluateLayoutRules(state)).toEqual([]);
+  });
+});
+
+describe('findOpenPlacement', () => {
+  it('starts at the smallest legal center of an empty room', () => {
+    expect(findOpenPlacement(input({}), 'round', 2, 2)).toEqual({ x: 1, y: 1 });
+    expect(findOpenPlacement(input({}), 'rectangular', 3, 1.6)).toEqual({ x: 1.5, y: 0.8 });
+  });
+
+  it('scans west to east along a row, then moves down a row', () => {
+    const corner = input({ tables: [table('table_1', { x: 1, y: 1 })] });
+    // Centers closer than 3.2 m would leave less than the 1.20 m walkway; 4.0 m is still too close.
+    expect(findOpenPlacement(corner, 'round', 2, 2)).toEqual({ x: 4.5, y: 1 });
+
+    const fullRow = input({
+      tables: [1, 4.5, 8, 11.5, 15, 18.5].map((x, i) => table(`row_${i}`, { x, y: 1 })),
+    });
+    // Row 4.0 is the first one far enough away (3.2 m from the tables above), and (1, 4), (1.5, 4)
+    // and (2, 4) are still within 3.16 m of the table at (1, 1).
+    expect(findOpenPlacement(fullRow, 'round', 2, 2)).toEqual({ x: 2.5, y: 4 });
+  });
+
+  it('keeps clear of fixtures and their entrance buffer', () => {
+    const withEntrance = input({
+      fixtures: [fixture('door', 'entrance', { x: 1.8, y: 1, widthMeters: 3.2, heightMeters: 1 })],
+    });
+    const spot = findOpenPlacement(withEntrance, 'round', 2, 2);
+    expect(spot).not.toBeNull();
+    const placed = evaluateLayoutRules({
+      ...withEntrance,
+      tables: [table('probe', { x: spot?.x, y: spot?.y })],
+    });
+    expect(placed).toEqual([]);
+    expect(spot).not.toEqual({ x: 1, y: 1 });
+  });
+
+  it('is not put off by issues that already exist elsewhere', () => {
+    const crowded = input({
+      tables: [table('table_1', { x: 10, y: 7 }), table('table_2', { x: 10.5, y: 7 })],
+    });
+    expect(evaluateLayoutRules(crowded).length).toBeGreaterThan(0);
+    expect(findOpenPlacement(crowded, 'round', 2, 2)).toEqual({ x: 1, y: 1 });
+  });
+
+  it('returns null when every spot would add a violation', () => {
+    const mini: LayoutInput = input({
+      venue: { ...VENUE, widthMeters: 3, heightMeters: 3 },
+      tables: [table('table_1', { x: 1.5, y: 1.5 })],
+    });
+    expect(findOpenPlacement(mini, 'round', 2, 2)).toBeNull();
+  });
+
+  it('returns null when the table is bigger than the room', () => {
+    const mini: LayoutInput = input({ venue: { ...VENUE, widthMeters: 3, heightMeters: 3 } });
+    expect(findOpenPlacement(mini, 'round', 4, 4)).toBeNull();
   });
 });

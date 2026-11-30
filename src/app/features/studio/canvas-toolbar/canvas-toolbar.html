@@ -1,0 +1,99 @@
+@if (hint(); as text) {
+  <p class="hint" role="status">{{ text }}</p>
+}
+
+<div class="dock" role="toolbar" aria-label="Floor plan tools">
+  <div class="group" role="group" aria-label="Zoom">
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Zoom out"
+      matTooltip="Zoom out (−)"
+      [disabled]="!canZoomOut()"
+      (click)="zoomOut()"
+    >
+      <mat-icon>zoom_out</mat-icon>
+    </button>
+    <span class="zoom vg-mono" aria-live="polite">{{ zoomPercent() }}%</span>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Zoom in"
+      matTooltip="Zoom in (+)"
+      [disabled]="!canZoomIn()"
+      (click)="zoomIn()"
+    >
+      <mat-icon>zoom_in</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Fit view"
+      matTooltip="Fit view (0)"
+      (click)="fitView()"
+    >
+      <mat-icon>fit_screen</mat-icon>
+    </button>
+  </div>
+
+  <span class="divider" aria-hidden="true"></span>
+
+  <div class="group" role="group" aria-label="Display and tables">
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Toggle clearances"
+      matTooltip="Show walkway clearances (C)"
+      [attr.aria-pressed]="showClearances()"
+      [class.is-on]="showClearances()"
+      (click)="toggleClearances()"
+    >
+      <mat-icon>straighten</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Toggle labels"
+      matTooltip="Show fixture labels (L)"
+      [attr.aria-pressed]="showLabels()"
+      [class.is-on]="showLabels()"
+      (click)="toggleLabels()"
+    >
+      <mat-icon>label</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Add table"
+      matTooltip="Add a 2.0 m table"
+      (click)="addTable()"
+    >
+      <mat-icon>add_circle</mat-icon>
+    </button>
+  </div>
+
+  <span class="divider" aria-hidden="true"></span>
+
+  <div class="group" role="group" aria-label="History">
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Undo"
+      matTooltip="Undo (Ctrl+Z)"
+      [disabled]="!canUndo()"
+      (click)="undo()"
+    >
+      <mat-icon>undo</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Redo"
+      matTooltip="Redo (Ctrl+Shift+Z)"
+      [disabled]="!canRedo()"
+      (click)="redo()"
+    >
+      <mat-icon>redo</mat-icon>
+    </button>
+  </div>
+</div>
