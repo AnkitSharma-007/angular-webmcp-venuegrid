@@ -1,0 +1,19 @@
+<span class="visually-hidden" aria-live="polite">{{ announcement() }}</span>
+
+@if (message(); as current) {
+  <div
+    class="toast"
+    role="status"
+    aria-live="polite"
+    [class.is-blocked]="current.kind === 'blocked'"
+    animate.leave="toast-leave"
+  >
+    <span class="dot" aria-hidden="true"></span>
+    <span class="text">{{ current.text }}</span>
+    @if (current.kind === 'blocked') {
+      <button type="button" class="action" (click)="openAccessControls()">
+        Open Access Controls
+      </button>
+    }
+  </div>
+}
