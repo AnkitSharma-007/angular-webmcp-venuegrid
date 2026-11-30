@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --no-watch",
-    "gate": "npm run build && npm run test",
+    "gate": "npm run build && npm run test && npm run verify:apis",
     "verify:apis": "node scripts/verify-experimental-apis.mjs"
   },
   "private": true,
