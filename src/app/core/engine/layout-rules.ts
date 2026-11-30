@@ -1,6 +1,7 @@
-import type { Attendee, PairingRule } from '../domain/attendee';
+import { fullName, type Attendee, type PairingRule } from '../domain/attendee';
 import type {
   FixtureNode,
+  QuickFix,
   RuleViolation,
   RuleViolationCode,
   TableNode,
@@ -14,6 +15,7 @@ import {
   fmtM,
   fmtVenue,
   legalCenterRange,
+  round2,
   signedGap,
   suggestSeparation,
   tableShape,
@@ -46,12 +48,27 @@ export function summarizeIssues(violations: readonly RuleViolation[]): string {
   );
 }
 
-/** Pure and deterministic. Output order is semantic; see the section comments below. */
+/** Plain-language card titles used by the UI (the raw code stays visible as a small chip). */
+export const ISSUE_TITLES: Readonly<Record<RuleViolationCode, string>> = {
+  OUT_OF_BOUNDS: 'Outside the room',
+  TABLE_OVERLAP: 'Tables overlap',
+  INSUFFICIENT_WALKWAY: 'Walkway too narrow',
+  FIXTURE_COLLISION: 'Blocks a fixture',
+  OVER_CAPACITY: 'Too many guests',
+  VIP_OUTSIDE_VIP_ZONE: 'VIP outside VIP zone',
+  SEAT_TOGETHER_BROKEN: 'Pair split up',
+  KEEP_APART_BROKEN: 'Pair seated together',
+};
+
+/** Pure and deterministic. Output order is semantic; see the numbered sections below. */
 export function evaluateLayoutRules(input: LayoutInput): RuleViolation[] {
   return [
     ...outOfBounds(input),
     ...tablePairs(input),
     ...fixtureCollisions(input),
+    ...overCapacity(input),
+    ...pairingViolations(input),
+    ...vipOutsideZone(input),
   ];
 }
 
@@ -60,15 +77,127 @@ function violation(
   entityIds: string[],
   message: string,
   suggestedFix: string,
+  quickFix?: QuickFix,
+  severity: RuleViolation['severity'] = 'error',
 ): RuleViolation {
-  return {
+  const result: RuleViolation = {
     id: violationId(code, entityIds),
     code,
-    severity: 'error',
+    severity,
     entityIds,
     message,
     suggestedFix,
   };
+  if (quickFix) result.quickFix = quickFix;
+  return result;
+}
+
+const clampTo = (v: number, lo: number, hi: number): number => round2(Math.min(Math.max(v, lo), hi));
+
+/** A `move_table` quick fix: the suggested axis gets the value, the other axis keeps its place. */
+function moveFix(
+  table: TableNode,
+  separation: Separation | null,
+  venue: VenueDimensions,
+): QuickFix | undefined {
+  if (!separation) return undefined;
+  const range = legalCenterRange(table, venue);
+  return {
+    kind: 'move_table',
+    tableId: table.id,
+    x: separation.axis === 'x' ? separation.value : clampTo(table.x, range.minX, range.maxX),
+    y: separation.axis === 'y' ? separation.value : clampTo(table.y, range.minY, range.maxY),
+  };
+}
+
+// Seating helpers -----------------------------------------------------------------------
+
+export type Occupancy = ReadonlyMap<string, number>;
+
+/** Seated head count per table id (every table is present, empty ones as 0). */
+export function occupancyMap(
+  tables: readonly TableNode[],
+  attendees: readonly Attendee[],
+): Map<string, number> {
+  const counts = new Map<string, number>(tables.map((t) => [t.id, 0]));
+  for (const a of attendees) {
+    if (a.tableId !== null && counts.has(a.tableId)) {
+      counts.set(a.tableId, (counts.get(a.tableId) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+export function openSeats(table: Pick<TableNode, 'id' | 'capacity'>, occupancy: Occupancy): number {
+  return Math.max(0, table.capacity - (occupancy.get(table.id) ?? 0));
+}
+
+type SeatingInput = Pick<LayoutInput, 'tables' | 'attendees' | 'rules'>;
+
+function openUnpinnedTables(
+  tables: readonly TableNode[],
+  occupancy: Occupancy,
+  excludeIds: readonly string[],
+): Array<{ table: TableNode; open: number }> {
+  return tables
+    .filter((t) => !t.pinned && !excludeIds.includes(t.id))
+    .map((table) => ({ table, open: openSeats(table, occupancy) }))
+    .filter((entry) => entry.open > 0);
+}
+
+const formatSeatList = (entries: ReadonlyArray<{ table: TableNode; open: number }>): string =>
+  entries.map((e) => `${e.table.id} [${e.open}]`).join(', ');
+
+/** Unpinned tables other than `excludeId` with open seats, e.g. `table_2 [2], table_3 [3]`. */
+export function openSeatList(input: SeatingInput, excludeId: string | null): string {
+  const occupancy = occupancyMap(input.tables, input.attendees);
+  return formatSeatList(openUnpinnedTables(input.tables, occupancy, excludeId ? [excludeId] : []));
+}
+
+/** The best unpinned table with an open seat for `attendee`, or null when none qualifies. */
+export function bestTargetTable(
+  attendee: Attendee,
+  input: SeatingInput,
+  excludeIds: readonly string[],
+): TableNode | null {
+  const occupancy = occupancyMap(input.tables, input.attendees);
+  const partnerIds = new Set(
+    input.rules
+      .filter((r) => r.type === 'keep_apart' && r.attendeeIds.includes(attendee.id))
+      .flatMap((r) => r.attendeeIds)
+      .filter((id) => id !== attendee.id),
+  );
+  const blockedTables = new Set(
+    input.attendees.filter((a) => partnerIds.has(a.id) && a.tableId !== null).map((a) => a.tableId),
+  );
+
+  let candidates = openUnpinnedTables(input.tables, occupancy, excludeIds).filter(
+    (entry) => !blockedTables.has(entry.table.id),
+  );
+  if (attendee.isVip) {
+    const vip = candidates.filter((entry) => entry.table.isVipZone);
+    if (vip.length > 0) candidates = vip;
+  } else {
+    const regular = candidates.filter((entry) => !entry.table.isVipZone);
+    if (regular.length > 0) candidates = regular;
+  }
+  // Array.prototype.sort is stable, so equal open-seat counts keep array order.
+  const sorted = [...candidates].sort((a, b) => b.open - a.open);
+  return sorted[0]?.table ?? null;
+}
+
+export type PairingStatus = 'satisfied' | 'conflict' | 'pending';
+
+/** `pending` while either member is missing or unassigned. */
+export function evaluatePairingRule(
+  rule: PairingRule,
+  attendees: readonly Attendee[],
+): PairingStatus {
+  const [first, second] = rule.attendeeIds.map((id) => attendees.find((a) => a.id === id));
+  if (!first || !second || first.tableId === null || second.tableId === null) return 'pending';
+  const sameTable = first.tableId === second.tableId;
+  if (rule.type === 'keep_apart') return sameTable ? 'conflict' : 'satisfied';
+  return sameTable ? 'satisfied' : 'conflict';
 }
 
 // 1. OUT_OF_BOUNDS ----------------------------------------------------------------------
@@ -136,7 +265,16 @@ function outOfBounds({ tables, venue }: LayoutInput): RuleViolation[] {
       suggestedFix =
         `Set x within ${fmtM(r.minX)}..${fmtM(r.maxX)} and y within ${fmtM(r.minY)}..${fmtM(r.maxY)}.`;
     }
-    result.push(violation('OUT_OF_BOUNDS', [table.id], message, suggestedFix));
+    const range = legalCenterRange(table, venue);
+    const quickFix: QuickFix | undefined = table.pinned
+      ? undefined
+      : {
+          kind: 'move_table',
+          tableId: table.id,
+          x: clampTo(table.x, range.minX, range.maxX),
+          y: clampTo(table.y, range.minY, range.maxY),
+        };
+    result.push(violation('OUT_OF_BOUNDS', [table.id], message, suggestedFix, quickFix));
   }
   return result;
 }
@@ -171,15 +309,19 @@ function tablePairs({ tables, venue }: LayoutInput): RuleViolation[] {
           `(minimum clearance is ${fmtM(min)}).`;
 
       let suggestedFix: string;
+      let quickFix: QuickFix | undefined;
       if (mover === null) {
         suggestedFix = 'Both tables are pinned; ask the organizer to unpin one in the table inspector.';
       } else {
         const deficit = ceilTo(min - gap, 0.01);
         const sep = suggestSeparation(tableShape(mover), tableShape(other), min, venue);
         suggestedFix = `Move unpinned "${mover.id}" at least ${fmtM(deficit)} farther away${example(sep)}.`;
+        quickFix = moveFix(mover, sep, venue);
       }
       const entityIds = mover === null ? [a.id, b.id] : [mover.id, other.id];
-      result.push(violation(overlap ? 'TABLE_OVERLAP' : 'INSUFFICIENT_WALKWAY', entityIds, message, suggestedFix));
+      result.push(
+        violation(overlap ? 'TABLE_OVERLAP' : 'INSUFFICIENT_WALKWAY', entityIds, message, suggestedFix, quickFix),
+      );
     }
   }
   return result;
@@ -202,15 +344,190 @@ function fixtureCollisions({ tables, fixtures, venue }: LayoutInput): RuleViolat
         : `Table "${table.id}" overlaps fixture "${fixture.id}" (${fixture.label}) by ${fmtM(Math.abs(gap))}.`;
 
       let suggestedFix: string;
+      let quickFix: QuickFix | undefined;
       if (table.pinned) {
         suggestedFix = 'Table is pinned; ask the organizer to unpin it.';
       } else {
         const deficit = ceilTo(required - gap, 0.01);
         const sep = suggestSeparation(tableShape(table), fixtureShape(fixture), required, venue);
         suggestedFix = `Move unpinned "${table.id}" at least ${fmtM(deficit)} away${example(sep)}.`;
+        quickFix = moveFix(table, sep, venue);
       }
-      result.push(violation('FIXTURE_COLLISION', [table.id, fixture.id], message, suggestedFix));
+      result.push(violation('FIXTURE_COLLISION', [table.id, fixture.id], message, suggestedFix, quickFix));
     }
+  }
+  return result;
+}
+
+// 4. OVER_CAPACITY ----------------------------------------------------------------------
+
+function overCapacity(input: LayoutInput): RuleViolation[] {
+  const { tables, attendees } = input;
+  const occupancy = occupancyMap(tables, attendees);
+  const result: RuleViolation[] = [];
+  for (const table of tables) {
+    const seated = occupancy.get(table.id) ?? 0;
+    if (seated <= table.capacity) continue;
+
+    const excess = seated - table.capacity;
+    const unpinned = attendees.filter((a) => a.tableId === table.id && !a.pinned);
+    const list = openSeatList(input, table.id);
+    let suggestedFix: string;
+    let quickFix: QuickFix | undefined;
+    if (unpinned.length < excess) {
+      suggestedFix =
+        `Only ${unpinned.length} seated attendees are unpinned; ` +
+        'ask the organizer to raise capacity or unpin attendees.';
+    } else if (list === '') {
+      suggestedFix = 'No table has open seats; add a table with add_floor_table first.';
+    } else {
+      suggestedFix = `Relocate ${excess} unpinned ${plural(excess, 'attendee')} to an open table (open seats: ${list}).`;
+      const mover = [...unpinned].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))[0];
+      const target = bestTargetTable(mover, input, [table.id]);
+      if (target) quickFix = { kind: 'seat_attendee', attendeeId: mover.id, tableId: target.id };
+    }
+    result.push(
+      violation(
+        'OVER_CAPACITY',
+        [table.id],
+        `Table "${table.id}" has ${seated} attendees seated, exceeding capacity of ${table.capacity}.`,
+        suggestedFix,
+        quickFix,
+      ),
+    );
+  }
+  return result;
+}
+
+// 5. Pairing rules ----------------------------------------------------------------------
+
+const seatsPhrase = (n: number): string => `${n} open seats`;
+
+function pairingViolations(input: LayoutInput): RuleViolation[] {
+  const { attendees, rules } = input;
+  const byId = new Map(attendees.map((a) => [a.id, a]));
+  const result: RuleViolation[] = [];
+  for (const rule of rules) {
+    if (evaluatePairingRule(rule, attendees) !== 'conflict') continue;
+    const a = byId.get(rule.attendeeIds[0]);
+    const b = byId.get(rule.attendeeIds[1]);
+    if (!a || !b) continue;
+    result.push(
+      rule.type === 'keep_apart' ? keepApartBroken(input, rule, a, b) : seatTogetherBroken(input, rule, a, b),
+    );
+  }
+  return result;
+}
+
+function keepApartBroken(input: LayoutInput, rule: PairingRule, a: Attendee, b: Attendee): RuleViolation {
+  const tableId = a.tableId as string;
+  const mover = !b.pinned ? b : !a.pinned ? a : null;
+  let suggestedFix: string;
+  let quickFix: QuickFix | undefined;
+  if (mover === null) {
+    suggestedFix = 'Both attendees are pinned; ask the organizer to unpin one.';
+  } else {
+    const target = bestTargetTable(mover, input, [tableId]);
+    if (target) {
+      const open = openSeats(target, occupancyMap(input.tables, input.attendees));
+      suggestedFix =
+        'Reassign one unpinned attendee to another table, ' +
+        `e.g., seat_attendee ${mover.id} -> ${target.id} (${seatsPhrase(open)}).`;
+      quickFix = { kind: 'seat_attendee', attendeeId: mover.id, tableId: target.id };
+    } else {
+      suggestedFix =
+        'Reassign one unpinned attendee to another table; no table has an open seat, so add a table first.';
+    }
+  }
+  return violation(
+    'KEEP_APART_BROKEN',
+    [tableId, a.id, b.id],
+    `Keep-apart conflict at "${tableId}": ${fullName(a)} (${a.id}) and ${fullName(b)} (${b.id}) ` +
+      `cannot share a table ("${rule.reason}").`,
+    suggestedFix,
+    quickFix,
+  );
+}
+
+function seatTogetherBroken(input: LayoutInput, rule: PairingRule, a: Attendee, b: Attendee): RuleViolation {
+  const tableA = a.tableId as string;
+  const tableB = b.tableId as string;
+  const occupancy = occupancyMap(input.tables, input.attendees);
+  const tableById = new Map(input.tables.map((t) => [t.id, t]));
+  const openAt = (id: string): number => {
+    const t = tableById.get(id);
+    return t && !t.pinned ? openSeats(t, occupancy) : 0;
+  };
+
+  // Option 1 moves B to A's table; option 2 moves A to B's table.
+  const options: Array<{ text: string; fix: QuickFix }> = [];
+  if (!b.pinned && openAt(tableA) > 0) {
+    options.push({
+      text: `${b.id} to ${tableA} (${seatsPhrase(openAt(tableA))})`,
+      fix: { kind: 'seat_attendee', attendeeId: b.id, tableId: tableA },
+    });
+  }
+  if (!a.pinned && openAt(tableB) > 0) {
+    options.push({
+      text: `${a.id} to ${tableB} (${seatsPhrase(openAt(tableB))})`,
+      fix: { kind: 'seat_attendee', attendeeId: a.id, tableId: tableB },
+    });
+  }
+
+  let suggestedFix: string;
+  if (a.pinned && b.pinned) {
+    suggestedFix = 'Both attendees are pinned; ask the organizer to unpin one.';
+  } else if (options.length > 0) {
+    suggestedFix = `Move unpinned ${options.map((o) => o.text).join(' or ')}.`;
+  } else {
+    const roomy = openUnpinnedTables(input.tables, occupancy, []).find((e) => e.open >= 2);
+    suggestedFix =
+      'Neither table has an open seat; move both attendees to a table with 2 open seats' +
+      (roomy ? ` (e.g., ${roomy.table.id} [${roomy.open}]).` : '.');
+  }
+  return violation(
+    'SEAT_TOGETHER_BROKEN',
+    [tableA, tableB, a.id, b.id],
+    `Seat-together conflict: ${fullName(a)} (${a.id}) at "${tableA}" and ${fullName(b)} (${b.id}) ` +
+      `at "${tableB}" must share a table ("${rule.reason}").`,
+    suggestedFix,
+    options[0]?.fix,
+  );
+}
+
+// 6. VIP_OUTSIDE_VIP_ZONE (warning) -----------------------------------------------------
+
+function vipOutsideZone(input: LayoutInput): RuleViolation[] {
+  const { tables, attendees } = input;
+  const occupancy = occupancyMap(tables, attendees);
+  const vipTables = openUnpinnedTables(tables, occupancy, []).filter((e) => e.table.isVipZone);
+  const result: RuleViolation[] = [];
+  for (const attendee of attendees) {
+    if (!attendee.isVip || attendee.tableId === null) continue;
+    const table = tables.find((t) => t.id === attendee.tableId);
+    if (!table || table.isVipZone) continue;
+
+    let suggestedFix: string;
+    let quickFix: QuickFix | undefined;
+    if (attendee.pinned) {
+      suggestedFix = 'Attendee is pinned; ask the organizer to move them.';
+    } else if (vipTables.length > 0) {
+      suggestedFix = `Seat ${attendee.id} at a VIP table with open seats: ${formatSeatList(vipTables)}.`;
+      quickFix = { kind: 'seat_attendee', attendeeId: attendee.id, tableId: vipTables[0].table.id };
+    } else {
+      suggestedFix =
+        'No VIP-zone table has open seats; free a VIP seat or ask the organizer to mark another table as a VIP zone.';
+    }
+    result.push(
+      violation(
+        'VIP_OUTSIDE_VIP_ZONE',
+        [table.id, attendee.id],
+        `VIP ${fullName(attendee)} (${attendee.id}) is seated at "${table.id}", which is not a VIP zone.`,
+        suggestedFix,
+        quickFix,
+        'warning',
+      ),
+    );
   }
   return result;
 }
