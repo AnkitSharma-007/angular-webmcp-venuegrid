@@ -85,6 +85,9 @@ export const AuditRecordSchema = z.strictObject({
   approval: z.enum(['approved', 'declined', 'cancelled']).optional(),
 });
 
+/** `venuegrid.v1.audit`: the tool audit log, newest first. */
+export const AuditLogSchema = z.array(AuditRecordSchema);
+
 /** `venuegrid.v1.floorPlan`: the venue, its fixtures and the tables. */
 export const FloorPlanStateSchema = z.strictObject({
   venue: VenueSchema,
