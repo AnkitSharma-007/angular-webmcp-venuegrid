@@ -69,9 +69,22 @@ describe('studio route tools', () => {
   const table = (id: string) => floorPlan.tableById().get(id);
   const seatOf = (id: string) => roster.byId().get(id)?.tableId;
 
+  /** Starts a call that waits for the organizer and returns it with the request that is now queued. */
+  async function startApprovalCall(name: string, args: unknown, signal?: AbortSignal) {
+    const pending = context.invoke(name, args, signal ? { signal } : {});
+    await vi.waitFor(() => expect(acl.approvals()).toHaveLength(1));
+    return { pending, request: acl.approvals()[0] };
+  }
+
   describe('registration', () => {
-    it('registers its route tools when the route injector is created', () => {
-      expect(context.names()).toEqual(['add_floor_table', 'reposition_table', 'seat_attendee']);
+    it('registers its five route tools when the route injector is created', () => {
+      expect(context.names()).toEqual([
+        'add_floor_table',
+        'propose_auto_seating',
+        'reposition_table',
+        'reset_venue_layout',
+        'seat_attendee',
+      ]);
     });
 
     it('unregisters every tool when the route injector is destroyed', () => {
@@ -448,6 +461,364 @@ describe('studio route tools', () => {
     });
   });
 
+  describe('propose_auto_seating', () => {
+    const tool = 'propose_auto_seating';
+
+    it('asks the organizer with one chip per guest and the reason for each seat', async () => {
+      const { request } = await startApprovalCall(tool, { groupByDietary: false });
+
+      expect(request).toMatchObject({
+        toolName: tool,
+        minTier: 'attendees_unlocked',
+        headline: 'Seat 3 unassigned attendees automatically',
+      });
+      expect(request.items).toEqual([
+        { label: 'Maya Lin → T2 · Founders VIP', detail: 'VIP zone seat' },
+        { label: 'Lucas Silva → T5 · Partner Showcase', detail: 'Most open seats' },
+        { label: 'Zara Ahmed → T6 · Press & Community', detail: 'Most open seats' },
+      ]);
+      expect(roster.unassigned()).toHaveLength(3);
+      expect(acl.audit()[0]).toMatchObject({ toolName: tool, outcome: 'PENDING_APPROVAL' });
+    });
+
+    it('seats everyone when approved, with halos 250 ms apart and one agent log entry', async () => {
+      const emit = vi.spyOn(pulses, 'emit');
+      const { pending, request } = await startApprovalCall(tool, { groupByDietary: false });
+
+      acl.approve(request.id);
+      const out = await pending;
+
+      expect(out).toEqual({
+        status: 'approved',
+        appliedCount: 3,
+        summary:
+          'Seated 3 attendees: Maya Lin → T2 · Founders VIP, Lucas Silva → T5 · Partner Showcase, Zara Ahmed → T6 · Press & Community.',
+      });
+      expect(roster.unassigned()).toHaveLength(0);
+      expect([seatOf('att_22'), seatOf('att_23'), seatOf('att_24')]).toEqual([
+        'table_2',
+        'table_5',
+        'table_6',
+      ]);
+      expect(emit.mock.calls.map(([request]) => [request.tableIds, request.delayMs])).toEqual([
+        [['table_2'], 0],
+        [['table_5'], 250],
+        [['table_6'], 500],
+      ]);
+      const log = TestBed.inject(ActivityLog).entries();
+      expect(log).toHaveLength(1);
+      expect(log[0]).toMatchObject({
+        actor: 'agent',
+        label: 'Applied seating plan: seated 3 guests',
+      });
+      expect(floorPlan.undoStack()).toHaveLength(1);
+      expect(acl.audit()[0]).toMatchObject({ outcome: 'SUCCESS', approval: 'approved' });
+    });
+
+    it('changes nothing and reports the note when the organizer declines', async () => {
+      const { pending, request } = await startApprovalCall(tool, { groupByDietary: false });
+
+      acl.decline(request.id, 'Keep T1 unchanged');
+      const out = (await pending) as { status: string; summary: string };
+
+      expect(out).toEqual({
+        status: 'declined',
+        appliedCount: 0,
+        summary: 'Organizer declined the seating plan. Note: "Keep T1 unchanged"',
+      });
+      expect(roster.unassigned()).toHaveLength(3);
+      expect(floorPlan.undoStack()).toHaveLength(0);
+      expect(acl.audit()[0]).toMatchObject({ outcome: 'DECLINED_BY_USER', approval: 'declined' });
+    });
+
+    it('leaves out the note clause when the organizer declines without one', async () => {
+      const { pending, request } = await startApprovalCall(tool, { groupByDietary: false });
+
+      acl.decline(request.id);
+
+      expect(await pending).toMatchObject({
+        status: 'declined',
+        summary: 'Organizer declined the seating plan.',
+      });
+    });
+
+    it('cancels, empties the approval queue and audits CANCELLED when the caller aborts', async () => {
+      const controller = new AbortController();
+      const { pending } = await startApprovalCall(
+        tool,
+        { groupByDietary: false },
+        controller.signal,
+      );
+
+      controller.abort();
+      const out = await pending;
+
+      expect(out).toMatchObject({ status: 'cancelled', appliedCount: 0 });
+      expect(acl.approvals()).toHaveLength(0);
+      expect(roster.unassigned()).toHaveLength(3);
+      expect(acl.audit()[0]).toMatchObject({ outcome: 'CANCELLED', approval: 'cancelled' });
+    });
+
+    it('cancels a pending request when the route injector is destroyed (D10)', async () => {
+      const { pending } = await startApprovalCall(tool, { groupByDietary: false });
+
+      leaveRoute();
+      const out = await pending;
+
+      expect(out).toMatchObject({ status: 'cancelled', appliedCount: 0 });
+      expect(acl.approvals()).toHaveLength(0);
+      expect(roster.unassigned()).toHaveLength(3);
+      expect(context.names()).toEqual([]);
+    });
+
+    it('applies only the still-valid part of the plan and names who was skipped (D15)', async () => {
+      const { pending, request } = await startApprovalCall(tool, { groupByDietary: false });
+
+      commands.seatAttendee('att_23', 'table_3', 'human');
+      acl.approve(request.id);
+      const out = (await pending) as { status: string; appliedCount: number; summary: string };
+
+      expect(out.status).toBe('approved');
+      expect(out.appliedCount).toBe(2);
+      expect(out.summary).toBe(
+        'Seated 2 attendees: Maya Lin → T2 · Founders VIP, Zara Ahmed → T6 · Press & Community. Skipped Lucas Silva (already seated).',
+      );
+      expect(seatOf('att_23')).toBe('table_3');
+      expect(seatOf('att_22')).toBe('table_2');
+    });
+
+    it('skips a seat that filled up and a table that became pinned while waiting', async () => {
+      const { pending, request } = await startApprovalCall(tool, { groupByDietary: false });
+
+      commands.setTablePinned('table_2', true, 'human');
+      for (const id of ['att_05', 'att_06', 'att_07', 'att_08'])
+        commands.seatAttendee(id, 'table_6', 'human');
+      acl.approve(request.id);
+      const out = (await pending) as { appliedCount: number; summary: string };
+
+      expect(out.appliedCount).toBe(1);
+      expect(out.summary).toContain(
+        'Skipped Maya Lin (T2 is now pinned), Zara Ahmed (T6 is full).',
+      );
+      expect(seatOf('att_22')).toBeNull();
+      expect(seatOf('att_24')).toBeNull();
+      expect(seatOf('att_23')).toBe('table_5');
+    });
+
+    it('returns noop at once, without asking, when nobody is unassigned', async () => {
+      for (const id of ['att_22', 'att_23', 'att_24'])
+        commands.seatAttendee(id, 'table_3', 'human');
+
+      const out = await call(tool, { groupByDietary: true });
+
+      expect(out).toEqual({
+        status: 'noop',
+        appliedCount: 0,
+        summary: 'Everyone is already seated, so there is nothing to plan.',
+      });
+      expect(acl.approvals()).toHaveLength(0);
+      expect(acl.audit()[0]).toMatchObject({ outcome: 'SUCCESS' });
+    });
+
+    it('shows eight chips and a +k more chip for a long plan, within the output budget', async () => {
+      // Twelve guests without a seat, plus the three from the seed, spread over open tables.
+      commands.addTable({
+        shape: 'rectangular',
+        x: 17,
+        y: 11,
+        widthMeters: 3,
+        heightMeters: 1.6,
+        capacity: 16,
+      });
+      commands.addTable({
+        shape: 'rectangular',
+        x: 17,
+        y: 3,
+        widthMeters: 3,
+        heightMeters: 1.6,
+        capacity: 16,
+      });
+      for (let n = 1; n <= 12; n += 1) {
+        roster.addAttendee({
+          id: `att_${40 + n}`,
+          firstName: `Guest${n}`,
+          lastName: 'Example',
+          company: 'Acme',
+          role: 'Guest',
+          isVip: false,
+          dietaryOption: 'none',
+          tags: ['Guest'],
+          tableId: null,
+          pinned: false,
+        });
+      }
+
+      const { pending, request } = await startApprovalCall(tool, { groupByDietary: false });
+      expect(request.items).toHaveLength(9);
+      expect(request.items.at(-1)).toEqual({ label: '+7 more' });
+
+      acl.approve(request.id);
+      const out = (await pending) as { appliedCount: number; summary: string };
+
+      expect(out.appliedCount).toBe(15);
+      expect(out.summary).toContain(', and 10 more.');
+      expect(JSON.stringify(out).length).toBeLessThanOrEqual(1_500);
+    });
+
+    it('stays blocked under observe_only and never queues a request', async () => {
+      acl.grant('observe_only', null);
+
+      expect(GuardRejectionSchema.parse(await call(tool, { groupByDietary: false }))).toMatchObject(
+        {
+          outcome: 'POLICY_BLOCKED',
+          requiredTier: 'attendees_unlocked',
+        },
+      );
+      expect(acl.approvals()).toHaveLength(0);
+    });
+
+    it('rejects a missing flag without asking the organizer', async () => {
+      expect(GuardRejectionSchema.parse(await call(tool, {})).outcome).toBe('VALIDATION_ERROR');
+      expect(acl.approvals()).toHaveLength(0);
+    });
+  });
+
+  describe('reset_venue_layout', () => {
+    const tool = 'reset_venue_layout';
+
+    it('is blocked under floor_and_attendees and asks nobody', async () => {
+      const out = GuardRejectionSchema.parse(await call(tool, { mode: 'restore_seed_scenario' }));
+
+      expect(out).toMatchObject({ outcome: 'POLICY_BLOCKED', requiredTier: 'full_supervised' });
+      expect(out.message).toContain('Full Supervised');
+      expect(acl.approvals()).toHaveLength(0);
+    });
+
+    describe('under full_supervised', () => {
+      beforeEach(() => {
+        acl.grant('full_supervised', null);
+      });
+
+      it('asks, then restores the seed scenario and clears the undo history', async () => {
+        await call('reposition_table', { tableId: 'table_5', x: 15.2, y: 7.8 });
+        await call('seat_attendee', { attendeeId: 'att_23', tableId: 'table_3' });
+        await call('add_floor_table', NEW_TABLE);
+        expect(analysis.issueCount()).not.toBe(4);
+
+        const { pending, request } = await startApprovalCall(tool, {
+          mode: 'restore_seed_scenario',
+        });
+        expect(request).toMatchObject({
+          toolName: tool,
+          minTier: 'full_supervised',
+          headline: 'Restore the Summit Gala 2026 scenario',
+        });
+        expect(floorPlan.tables()).toHaveLength(7);
+
+        acl.approve(request.id);
+        const out = await pending;
+
+        expect(out).toEqual({
+          status: 'approved',
+          message: 'Restored the Summit Gala 2026 scenario. The undo history was cleared.',
+        });
+        expect(analysis.issueCount()).toBe(4);
+        expect(floorPlan.tables()).toHaveLength(6);
+        expect(roster.unassigned()).toHaveLength(3);
+        expect(floorPlan.canUndo()).toBe(false);
+        // The session policy is not part of the scenario.
+        expect(acl.policy().tier).toBe('full_supervised');
+      });
+
+      it('removes every unpinned table but keeps the pinned one, and unassigns its guests', async () => {
+        const { pending, request } = await startApprovalCall(tool, {
+          mode: 'clear_unpinned_tables',
+        });
+        expect(request.headline).toBe('Remove every unpinned table');
+        expect(request.items.map((item) => item.label)).toEqual([
+          'T2 · Founders VIP',
+          'T3 · Platform Eng',
+          'T4 · Product Craft',
+          'T5 · Partner Showcase',
+          'T6 · Press & Community',
+        ]);
+
+        acl.approve(request.id);
+        const out = (await pending) as { status: string; message: string };
+
+        expect(out.status).toBe('approved');
+        expect(out.message).toBe('Removed T2, T3, T4, T5, T6. Kept T1 (pinned).');
+        expect(floorPlan.tables().map((t) => t.id)).toEqual(['table_1']);
+        expect(seatOf('att_01')).toBe('table_1');
+        expect(seatOf('att_05')).toBe('table_1');
+        expect(seatOf('att_04')).toBeNull();
+        expect(seatOf('att_20')).toBeNull();
+      });
+
+      it('keeps an unpinned table that hosts a pinned attendee and says so', async () => {
+        commands.setAttendeePinned('att_20', true, 'human');
+
+        const { pending, request } = await startApprovalCall(tool, {
+          mode: 'clear_unpinned_tables',
+        });
+        expect(request.items.map((item) => item.label)).not.toContain('T6 · Press & Community');
+        acl.approve(request.id);
+        const out = (await pending) as { message: string };
+
+        expect(out.message).toBe(
+          'Removed T2, T3, T4, T5. Kept T1 (pinned). Kept T6 because pinned attendees sit there.',
+        );
+        expect(floorPlan.tables().map((t) => t.id)).toEqual(['table_1', 'table_6']);
+        expect(seatOf('att_20')).toBe('table_6');
+        expect(seatOf('att_21')).toBe('table_6');
+      });
+
+      it('leaves everything alone when the organizer declines', async () => {
+        const before = JSON.stringify([floorPlan.tables(), roster.attendees()]);
+        const { pending, request } = await startApprovalCall(tool, {
+          mode: 'clear_unpinned_tables',
+        });
+
+        acl.decline(request.id, 'Not now');
+
+        expect(await pending).toEqual({
+          status: 'declined',
+          message: 'Organizer declined the reset. Note: "Not now"',
+        });
+        expect(JSON.stringify([floorPlan.tables(), roster.attendees()])).toBe(before);
+      });
+
+      it('cancels when the route injector is destroyed while the request waits (D10)', async () => {
+        const { pending } = await startApprovalCall(tool, { mode: 'restore_seed_scenario' });
+
+        leaveRoute();
+
+        expect(await pending).toMatchObject({ status: 'cancelled' });
+        expect(acl.approvals()).toHaveLength(0);
+        expect(acl.audit()[0]).toMatchObject({ outcome: 'CANCELLED' });
+      });
+
+      it('does not apply an approved reset once the grant has been revoked meanwhile', async () => {
+        const { pending, request } = await startApprovalCall(tool, {
+          mode: 'clear_unpinned_tables',
+        });
+
+        acl.revoke();
+        void request;
+
+        expect(GuardRejectionSchema.parse(await pending).outcome).toBe('POLICY_BLOCKED');
+        expect(floorPlan.tables()).toHaveLength(6);
+      });
+
+      it('rejects an unknown mode without asking', async () => {
+        expect(GuardRejectionSchema.parse(await call(tool, { mode: 'wipe' })).outcome).toBe(
+          'VALIDATION_ERROR',
+        );
+        expect(acl.approvals()).toHaveLength(0);
+      });
+    });
+  });
+
   describe('session policy', () => {
     it('blocks every route tool under observe_only and changes nothing', async () => {
       acl.grant('observe_only', null);
@@ -457,14 +828,19 @@ describe('studio route tools', () => {
         await call('reposition_table', { tableId: 'table_5', x: 15.2, y: 7.8 }),
         await call('add_floor_table', NEW_TABLE),
         await call('seat_attendee', { attendeeId: 'att_23', tableId: 'table_5' }),
+        await call('propose_auto_seating', { groupByDietary: false }),
+        await call('reset_venue_layout', { mode: 'restore_seed_scenario' }),
       ].map((out) => GuardRejectionSchema.parse(out));
 
-      expect(outs.map((out) => out.outcome)).toEqual(Array(3).fill('POLICY_BLOCKED'));
+      expect(outs.map((out) => out.outcome)).toEqual(Array(5).fill('POLICY_BLOCKED'));
       expect(outs.map((out) => out.requiredTier)).toEqual([
         'floor_and_attendees',
         'floor_and_attendees',
         'attendees_unlocked',
+        'attendees_unlocked',
+        'full_supervised',
       ]);
+      expect(acl.approvals()).toHaveLength(0);
       expect(JSON.stringify([floorPlan.tables(), roster.attendees()])).toBe(before);
     });
 

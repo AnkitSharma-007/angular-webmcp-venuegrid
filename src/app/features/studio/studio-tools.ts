@@ -2,22 +2,34 @@ import { inject, type WebMcpToolDescriptor } from '@angular/core';
 import type { z } from 'zod';
 import { fullName, type Attendee } from '../../core/domain/attendee';
 import { MAX_TABLES, type RuleViolation, type TableNode } from '../../core/domain/venue';
+import {
+  planAutoSeating,
+  UNPLACEABLE_REASON,
+  type SeatingAssignment,
+  type SeatingPlan,
+} from '../../core/engine/auto-seating';
 import { EPS, fmtM, legalCenterRange, round2 } from '../../core/engine/geometry';
+import { occupancyMap, openSeats } from '../../core/engine/layout-rules';
 import { ActivityPulseStore } from '../../core/state/activity-pulse-store';
 import { AttendeeStore } from '../../core/state/attendee-store';
 import { FloorPlanStore } from '../../core/state/floor-plan-store';
 import { LayoutAnalysis } from '../../core/state/layout-analysis';
+import { SEED_SCENARIO_NAME } from '../../core/state/seed-scenario';
 import { StudioCommands, type TablePatch } from '../../core/state/studio-commands';
 import { defineVgTool } from '../../core/webmcp/define-tool';
 import { toolAnnotations } from '../../core/webmcp/tool-catalog';
-import type { ToolContext, VgToolSpec } from '../../core/webmcp/tool-guard';
+import type { ApprovalSpec, ToolContext, VgToolSpec } from '../../core/webmcp/tool-guard';
 import {
   AddFloorTableInput,
   AddFloorTableOutput,
   EditFocusedTableInput,
   EditFocusedTableOutput,
+  ProposeAutoSeatingInput,
+  ProposeAutoSeatingOutput,
   RepositionTableInput,
   RepositionTableOutput,
+  ResetVenueLayoutInput,
+  ResetVenueLayoutOutput,
   SeatAttendeeInput,
   SeatAttendeeOutput,
 } from '../../core/webmcp/tool-schemas';
@@ -30,6 +42,10 @@ type AddTableInput = z.infer<typeof AddFloorTableInput>;
 type AddTableOutput = z.infer<typeof AddFloorTableOutput>;
 type SeatInput = z.infer<typeof SeatAttendeeInput>;
 type SeatOutput = z.infer<typeof SeatAttendeeOutput>;
+type AutoSeatingInput = z.infer<typeof ProposeAutoSeatingInput>;
+type AutoSeatingOutput = z.infer<typeof ProposeAutoSeatingOutput>;
+type ResetInput = z.infer<typeof ResetVenueLayoutInput>;
+type ResetOutput = z.infer<typeof ResetVenueLayoutOutput>;
 
 /** The table an organizer approved for removal, keyed by the call, so a later focus change cannot redirect it. */
 const approvedRemovals = new WeakMap<ToolContext, string>();
@@ -517,6 +533,310 @@ const SEAT_ATTENDEE_SPEC: VgToolSpec<SeatInput, SeatOutput> = {
   },
 };
 
+// propose_auto_seating ------------------------------------------------------------------------
+
+/** The plan the organizer was shown, keyed by the call, so the handler applies exactly that plan (D15). */
+const proposedPlans = new WeakMap<ToolContext, SeatingPlan>();
+
+/** The approval bar shows this many guests, then a `+k more` chip. */
+const APPROVAL_ITEM_LIMIT = 8;
+/** Summaries name this many guests, then `and k more`, so they stay within the output budget. */
+const SUMMARY_NAME_LIMIT = 5;
+/** Delay between the halos of a plan that is applied, so the organizer can follow each placement (D24). */
+const PULSE_STAGGER_MS = 250;
+
+const namesWithRest = (names: readonly string[], limit: number): string =>
+  names.length > limit
+    ? `${names.slice(0, limit).join(', ')}, and ${names.length - limit} more`
+    : names.join(', ');
+
+/** `Maya Lin → T2 · Founders VIP` */
+function describeAssignment(assignment: SeatingAssignment): string {
+  const attendee = inject(AttendeeStore).byId().get(assignment.attendeeId);
+  const table = inject(FloorPlanStore).tableById().get(assignment.tableId);
+  return `${attendee ? fullName(attendee) : assignment.attendeeId} → ${table?.label ?? assignment.tableId}`;
+}
+
+/**
+ * Why a planned assignment no longer holds, or `null` when it can still be applied. `seatOf` and
+ * `taken` carry the earlier assignments of the same plan, so two guests cannot take one last seat.
+ */
+function staleReason(
+  assignment: SeatingAssignment,
+  seatOf: ReadonlyMap<string, string | null>,
+  taken: ReadonlyMap<string, number>,
+): string | null {
+  const roster = inject(AttendeeStore);
+  const attendee = roster.byId().get(assignment.attendeeId);
+  const table = inject(FloorPlanStore).tableById().get(assignment.tableId);
+  if (!attendee) return 'no longer on the roster';
+  if (seatOf.get(attendee.id) !== null) return 'already seated';
+  if (attendee.pinned) return 'now pinned';
+  if (!table) return 'the table was removed';
+  if (table.pinned) return `${shortLabel(table)} is now pinned`;
+  if (openSeats(table, taken) === 0) return `${shortLabel(table)} is full`;
+  const partners = roster
+    .rules()
+    .filter((rule) => rule.type === 'keep_apart' && rule.attendeeIds.includes(attendee.id))
+    .flatMap((rule) => rule.attendeeIds)
+    .filter((id) => id !== attendee.id);
+  if (partners.some((id) => seatOf.get(id) === table.id)) {
+    return `a keep-apart partner sits at ${shortLabel(table)}`;
+  }
+  return null;
+}
+
+const PROPOSE_AUTO_SEATING_SPEC: VgToolSpec<AutoSeatingInput, AutoSeatingOutput> = {
+  name: 'propose_auto_seating',
+  description:
+    'Plans seats for every unassigned attendee (VIPs to VIP zones, pairing rules respected, optional dietary grouping) and asks the organizer to approve the plan in VenueGrid. The layout changes only after the organizer approves.',
+  minTier: 'attendees_unlocked',
+  input: () => ProposeAutoSeatingInput,
+  output: ProposeAutoSeatingOutput,
+  annotations: toolAnnotations('propose_auto_seating'),
+
+  approval: (args, ctx) => {
+    const roster = inject(AttendeeStore);
+    if (roster.unassigned().length === 0) {
+      return {
+        early: {
+          status: 'noop',
+          appliedCount: 0,
+          summary: 'Everyone is already seated, so there is nothing to plan.',
+        },
+      };
+    }
+
+    const plan = planAutoSeating(
+      {
+        tables: inject(FloorPlanStore).tables(),
+        attendees: roster.attendees(),
+        rules: roster.rules(),
+      },
+      { groupByDietary: args.groupByDietary },
+    );
+    if (plan.assignments.length === 0) {
+      return {
+        early: {
+          status: 'noop',
+          appliedCount: 0,
+          summary: `No unassigned attendee can be placed. ${UNPLACEABLE_REASON}`,
+        },
+      };
+    }
+
+    proposedPlans.set(ctx, plan);
+    const items: ApprovalSpec['items'] = plan.assignments
+      .slice(0, APPROVAL_ITEM_LIMIT)
+      .map((assignment) => ({
+        label: describeAssignment(assignment),
+        detail: assignment.rationale,
+      }));
+    const more = plan.assignments.length - items.length;
+    if (more > 0) items.push({ label: `+${more} more` });
+
+    const count = plan.assignments.length;
+    const stuck = plan.unplaceable.length;
+    return {
+      headline: `Seat ${plural(count, 'unassigned attendee')} automatically`,
+      items,
+      consequence:
+        `${plural(count, 'attendee')} take${count === 1 ? 's' : ''} the seats listed here. You can undo this afterwards.` +
+        (stuck > 0 ? ` ${stuck} more cannot be placed and stay unassigned.` : ''),
+    };
+  },
+
+  handler: (_args, ctx) => {
+    const plan = proposedPlans.get(ctx);
+    proposedPlans.delete(ctx);
+    if (!plan) {
+      return {
+        status: 'noop',
+        appliedCount: 0,
+        summary: 'No seating plan was prepared. Call propose_auto_seating again.',
+      };
+    }
+
+    // The floor may have changed while the organizer decided, so every assignment is checked again.
+    const floorPlan = inject(FloorPlanStore);
+    const roster = inject(AttendeeStore);
+    const seatOf = new Map(roster.attendees().map((a) => [a.id, a.tableId]));
+    const taken = occupancyMap(floorPlan.tables(), roster.attendees());
+    const valid: SeatingAssignment[] = [];
+    const skipped: string[] = [];
+    for (const assignment of plan.assignments) {
+      const reason = staleReason(assignment, seatOf, taken);
+      if (reason === null) {
+        valid.push(assignment);
+        seatOf.set(assignment.attendeeId, assignment.tableId);
+        taken.set(assignment.tableId, (taken.get(assignment.tableId) ?? 0) + 1);
+      } else {
+        const attendee = roster.byId().get(assignment.attendeeId);
+        skipped.push(`${attendee ? fullName(attendee) : assignment.attendeeId} (${reason})`);
+      }
+    }
+
+    const applied =
+      valid.length > 0 ? inject(StudioCommands).applySeatingPlan(valid, ctx.actor) : null;
+    const appliedCount = applied?.ok ? applied.appliedCount : 0;
+    const skippedText = skipped.length > 0 ? ` Skipped ${namesWithRest(skipped, 3)}.` : '';
+    const stuck = plan.unplaceable.length;
+    const stuckText = stuck > 0 ? ` ${stuck} could not be placed.` : '';
+
+    if (appliedCount === 0) {
+      return {
+        status: 'approved',
+        appliedCount: 0,
+        summary: `Nothing was applied.${skippedText}${stuckText}`.trim(),
+      };
+    }
+
+    const pulses = inject(ActivityPulseStore);
+    const toast = `Agent · propose_auto_seating → seated ${plural(appliedCount, 'attendee')}`;
+    const haloed = new Set<string>();
+    valid.forEach((assignment, index) => {
+      if (haloed.has(assignment.tableId)) return;
+      haloed.add(assignment.tableId);
+      pulses.emit({
+        toolName: 'propose_auto_seating',
+        tableIds: [assignment.tableId],
+        summary: toast,
+        delayMs: index * PULSE_STAGGER_MS,
+      });
+    });
+
+    return {
+      status: 'approved',
+      appliedCount,
+      summary: `Seated ${plural(appliedCount, 'attendee')}: ${namesWithRest(valid.map(describeAssignment), SUMMARY_NAME_LIMIT)}.${skippedText}${stuckText}`,
+    };
+  },
+
+  declinedResult: (note) => ({
+    status: 'declined',
+    appliedCount: 0,
+    summary: note
+      ? `Organizer declined the seating plan. Note: "${note}"`
+      : 'Organizer declined the seating plan.',
+  }),
+  cancelledResult: () => ({
+    status: 'cancelled',
+    appliedCount: 0,
+    summary: 'The request was cancelled before the plan was applied. No change was made.',
+  }),
+};
+
+// reset_venue_layout --------------------------------------------------------------------------
+
+/** Unpinned tables that `clear_unpinned_tables` would leave alone because a pinned guest sits there. */
+function tablesHostingPinnedGuests(): ReadonlySet<string> {
+  return new Set(
+    inject(AttendeeStore)
+      .attendees()
+      .filter((attendee) => attendee.pinned && attendee.tableId !== null)
+      .map((attendee) => attendee.tableId as string),
+  );
+}
+
+const RESET_VENUE_LAYOUT_SPEC: VgToolSpec<ResetInput, ResetOutput> = {
+  name: 'reset_venue_layout',
+  description:
+    'Asks the organizer to restore the Summit Gala 2026 seed scenario or to remove every unpinned table. Requires the full_supervised policy and organizer approval; returns approved, declined or cancelled.',
+  minTier: 'full_supervised',
+  input: () => ResetVenueLayoutInput,
+  output: ResetVenueLayoutOutput,
+  annotations: toolAnnotations('reset_venue_layout'),
+
+  // Every reset asks the organizer, whatever the layout looks like right now.
+  approval: (args) => {
+    if (args.mode === 'restore_seed_scenario') {
+      return {
+        headline: `Restore the ${SEED_SCENARIO_NAME} scenario`,
+        items: [],
+        consequence:
+          'Tables, guests and pairing rules go back to the original scenario. Your current layout is replaced and the undo history is cleared.',
+      };
+    }
+
+    const hosting = tablesHostingPinnedGuests();
+    const removable = inject(FloorPlanStore)
+      .tables()
+      .filter((table) => !table.pinned && !hosting.has(table.id));
+    const roster = inject(AttendeeStore).occupancy();
+    const items: ApprovalSpec['items'] = removable.slice(0, APPROVAL_ITEM_LIMIT).map((table) => ({
+      label: table.label,
+      detail: `${plural(roster.get(table.id)?.length ?? 0, 'guest')} seated`,
+    }));
+    const more = removable.length - items.length;
+    if (more > 0) items.push({ label: `+${more} more` });
+    return {
+      headline: 'Remove every unpinned table',
+      items,
+      consequence: `${plural(removable.length, 'table')} leave${removable.length === 1 ? 's' : ''} the floor and their guests become unassigned. Pinned tables, and tables where a pinned guest sits, stay. You can undo this afterwards.`,
+    };
+  },
+
+  handler: (args, ctx) => {
+    const commands = inject(StudioCommands);
+    const pulses = inject(ActivityPulseStore);
+
+    if (args.mode === 'restore_seed_scenario') {
+      commands.restoreSeed(ctx.actor);
+      pulses.emit({
+        toolName: 'reset_venue_layout',
+        tableIds: [],
+        summary: `Agent · reset_venue_layout → ${SEED_SCENARIO_NAME} restored`,
+      });
+      return {
+        status: 'approved',
+        message: `Restored the ${SEED_SCENARIO_NAME} scenario. The undo history was cleared.`,
+      };
+    }
+
+    const floorPlan = inject(FloorPlanStore);
+    const hosting = tablesHostingPinnedGuests();
+    const labels = new Map(floorPlan.tables().map((table) => [table.id, shortLabel(table)]));
+    const pinnedTables = floorPlan.tables().filter((table) => table.pinned);
+    const hostTables = floorPlan.tables().filter((table) => !table.pinned && hosting.has(table.id));
+
+    const cleared = commands.clearUnpinnedTables(ctx.actor);
+    if (!cleared.ok || cleared.removedTableIds.length === 0) {
+      return {
+        status: 'approved',
+        message: 'No unpinned table could be removed. Nothing changed.',
+      };
+    }
+
+    const removed = cleared.removedTableIds.map((id) => labels.get(id) ?? id);
+    const kept = [
+      pinnedTables.length > 0 ? ` Kept ${pinnedTables.map(shortLabel).join(', ')} (pinned).` : '',
+      hostTables.length > 0
+        ? ` Kept ${hostTables.map(shortLabel).join(', ')} because pinned attendees sit there.`
+        : '',
+    ].join('');
+    pulses.emit({
+      toolName: 'reset_venue_layout',
+      tableIds: [],
+      summary: `Agent · reset_venue_layout → removed ${plural(removed.length, 'table')}`,
+    });
+    return {
+      status: 'approved',
+      message: `Removed ${namesWithRest(removed, SUMMARY_NAME_LIMIT)}.${kept}`,
+    };
+  },
+
+  declinedResult: (note) => ({
+    status: 'declined',
+    message: note
+      ? `Organizer declined the reset. Note: "${note}"`
+      : 'Organizer declined the reset.',
+  }),
+  cancelledResult: () => ({
+    status: 'cancelled',
+    message: 'The request was cancelled before the layout changed. No change was made.',
+  }),
+};
+
 /**
  * The studio's route-scoped tools. `studio.routes.ts` provides them, so they register when the route
  * is entered and unregister (aborting any call still waiting) when it is left (D10).
@@ -525,4 +845,6 @@ export const STUDIO_TOOLS: WebMcpToolDescriptor[] = [
   defineVgTool(REPOSITION_TABLE_SPEC),
   defineVgTool(ADD_FLOOR_TABLE_SPEC),
   defineVgTool(SEAT_ATTENDEE_SPEC),
+  defineVgTool(PROPOSE_AUTO_SEATING_SPEC),
+  defineVgTool(RESET_VENUE_LAYOUT_SPEC),
 ];
