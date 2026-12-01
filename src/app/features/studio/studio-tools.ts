@@ -11,7 +11,6 @@ import {
 } from '../../core/engine/auto-seating';
 import { EPS, fmtM, legalCenterRange, round2 } from '../../core/engine/geometry';
 import { occupancyMap, openSeats } from '../../core/engine/layout-rules';
-import { ActivityPulseStore } from '../../core/state/activity-pulse-store';
 import { AttendeeStore } from '../../core/state/attendee-store';
 import { FloorPlanStore } from '../../core/state/floor-plan-store';
 import { LayoutAnalysis } from '../../core/state/layout-analysis';
@@ -169,6 +168,10 @@ export const EDIT_FOCUSED_TABLE_SPEC: VgToolSpec<EditInput, EditOutput> = {
     if (args.remove === true) {
       const removed = commands.removeTable(table.id, ctx.actor);
       if (!removed.ok) return blocked(table.id, removed.message);
+      ctx.announce({
+        tableIds: [],
+        summary: `Agent · edit_focused_table → removed ${shortLabel(table)}`,
+      });
       return {
         success: true,
         tableId: table.id,
@@ -187,6 +190,12 @@ export const EDIT_FOCUSED_TABLE_SPEC: VgToolSpec<EditInput, EditOutput> = {
     };
     const updated = commands.updateTable(table.id, patch, ctx.actor);
     if (!updated.ok) return blocked(table.id, updated.message);
+    if (updated.changed) {
+      ctx.announce({
+        tableIds: [table.id],
+        summary: `Agent · edit_focused_table → ${shortLabel(updated.table)} updated`,
+      });
+    }
     return {
       success: true,
       tableId: table.id,
@@ -196,12 +205,6 @@ export const EDIT_FOCUSED_TABLE_SPEC: VgToolSpec<EditInput, EditOutput> = {
         : `No change: ${shortLabel(table)} already has those values.`,
     };
   },
-
-  pulse: (_args, out) => (out.success ? [out.tableId] : []),
-  toast: (_args, out) =>
-    out.status === 'removed'
-      ? `Agent · edit_focused_table → removed ${out.tableId}`
-      : `Agent · edit_focused_table → ${out.tableId} updated`,
 
   declinedResult: (note) => ({
     success: false,
@@ -333,8 +336,7 @@ const REPOSITION_TABLE_SPEC: VgToolSpec<RepositionInput, RepositionOutput> = {
       ? `Moved ${shortLabel(table)} to ${where}.`
       : `${shortLabel(table)} is already at ${where}. No change was made.`;
     if (moved.changed) {
-      inject(ActivityPulseStore).emit({
-        toolName: 'reposition_table',
+      ctx.announce({
         tableIds: [table.id],
         summary: `Agent · reposition_table → ${shortLabel(table)} (${where})`,
       });
@@ -415,8 +417,7 @@ const ADD_FLOOR_TABLE_SPEC: VgToolSpec<AddTableInput, AddTableOutput> = {
     const warnings = inject(LayoutAnalysis)
       .issues()
       .filter((issue) => issue.entityIds.includes(table.id));
-    inject(ActivityPulseStore).emit({
-      toolName: 'add_floor_table',
+    ctx.announce({
       tableIds: [table.id],
       summary: `Agent · add_floor_table → ${shortLabel(table)} added`,
     });
@@ -514,15 +515,16 @@ const SEAT_ATTENDEE_SPEC: VgToolSpec<SeatInput, SeatOutput> = {
         ? `Moved ${name} from ${shortLabel(source)} to ${target.label}.`
         : `Seated ${name} at ${target.label}.`
       : `Unassigned ${name} from ${source?.label ?? 'their table'}.`;
-    inject(ActivityPulseStore).emit({
-      toolName: 'seat_attendee',
-      tableIds: [
-        ...new Set([source?.id, target?.id].filter((id): id is string => id !== undefined)),
-      ],
-      summary: target
-        ? `Agent · seat_attendee → ${name} to ${shortLabel(target)}`
-        : `Agent · seat_attendee → ${name} unassigned`,
-    });
+    if (seated.changed) {
+      ctx.announce({
+        tableIds: [
+          ...new Set([source?.id, target?.id].filter((id): id is string => id !== undefined)),
+        ],
+        summary: target
+          ? `Agent · seat_attendee → ${name} to ${shortLabel(target)}`
+          : `Agent · seat_attendee → ${name} unassigned`,
+      });
+    }
     return {
       success: true,
       message,
@@ -689,14 +691,12 @@ const PROPOSE_AUTO_SEATING_SPEC: VgToolSpec<AutoSeatingInput, AutoSeatingOutput>
       };
     }
 
-    const pulses = inject(ActivityPulseStore);
     const toast = `Agent · propose_auto_seating → seated ${plural(appliedCount, 'attendee')}`;
     const haloed = new Set<string>();
     valid.forEach((assignment, index) => {
       if (haloed.has(assignment.tableId)) return;
       haloed.add(assignment.tableId);
-      pulses.emit({
-        toolName: 'propose_auto_seating',
+      ctx.announce({
         tableIds: [assignment.tableId],
         summary: toast,
         delayMs: index * PULSE_STAGGER_MS,
@@ -776,12 +776,10 @@ const RESET_VENUE_LAYOUT_SPEC: VgToolSpec<ResetInput, ResetOutput> = {
 
   handler: (args, ctx) => {
     const commands = inject(StudioCommands);
-    const pulses = inject(ActivityPulseStore);
 
     if (args.mode === 'restore_seed_scenario') {
       commands.restoreSeed(ctx.actor);
-      pulses.emit({
-        toolName: 'reset_venue_layout',
+      ctx.announce({
         tableIds: [],
         summary: `Agent · reset_venue_layout → ${SEED_SCENARIO_NAME} restored`,
       });
@@ -812,8 +810,7 @@ const RESET_VENUE_LAYOUT_SPEC: VgToolSpec<ResetInput, ResetOutput> = {
         ? ` Kept ${hostTables.map(shortLabel).join(', ')} because pinned attendees sit there.`
         : '',
     ].join('');
-    pulses.emit({
-      toolName: 'reset_venue_layout',
+    ctx.announce({
       tableIds: [],
       summary: `Agent · reset_venue_layout → removed ${plural(removed.length, 'table')}`,
     });

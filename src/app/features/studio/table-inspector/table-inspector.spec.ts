@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import type { FakeModelContext } from '../../../../testing/fake-model-context';
 import { provideVgTestingCore } from '../../../../testing/testing-providers';
 import { AccessControlStore } from '../../../core/state/access-control-store';
+import { ActivityPulseStore } from '../../../core/state/activity-pulse-store';
 import { AttendeeStore } from '../../../core/state/attendee-store';
 import { FloorPlanStore } from '../../../core/state/floor-plan-store';
 import { StudioCommands } from '../../../core/state/studio-commands';
@@ -176,6 +177,26 @@ describe('TableInspector', () => {
       expect(table('table_2').label).toBe('T2 · Founders');
     });
 
+    it('halos the table after an edit that changed it', async () => {
+      await focus('table_2');
+      await call({ capacity: 9 });
+
+      const pulses = TestBed.inject(ActivityPulseStore);
+      expect(pulses.pulses()).toHaveLength(1);
+      expect(pulses.pulses()[0]).toMatchObject({ tableIds: ['table_2'] });
+      expect(pulses.latestToast()?.summary).toBe('Agent · edit_focused_table → T2 updated');
+    });
+
+    it('shows no halo or toast for an edit that changes nothing', async () => {
+      await focus('table_2');
+      const result = await call({ capacity: table('table_2').capacity });
+
+      expect(result).toMatchObject({ success: true, status: 'updated' });
+      const pulses = TestBed.inject(ActivityPulseStore);
+      expect(pulses.pulses()).toEqual([]);
+      expect(pulses.latestToast()).toBeNull();
+    });
+
     it('attributes the change to the simulator when the Inspector makes the call', async () => {
       await focus('table_2');
       await context.invoke(
@@ -283,6 +304,9 @@ describe('TableInspector', () => {
 
       expect(result).toMatchObject({ success: true, tableId: 'table_6', status: 'removed' });
       expect(floorPlan.tableById().has('table_6')).toBe(false);
+      const pulses = TestBed.inject(ActivityPulseStore);
+      expect(pulses.pulses()).toEqual([]);
+      expect(pulses.latestToast()?.summary).toBe('Agent · edit_focused_table → removed T6');
       expect(roster.byId().get('att_20')?.tableId).toBeNull();
       expect(roster.byId().get('att_21')?.tableId).toBeNull();
       await settle();

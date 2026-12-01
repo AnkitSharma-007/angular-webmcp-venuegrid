@@ -652,34 +652,62 @@ describe('ToolGuard source, actor and audit detail', () => {
 });
 
 describe('ToolGuard activity pulses', () => {
-  const pulsing = {
-    pulse: (_args: In, out: Out) => out.tableIds,
-    toast: () => 'Agent · test_tool → T5 (15.20m, 7.80m)',
-  };
+  const TOAST = 'Agent · test_tool → T5 (15.20m, 7.80m)';
+  const announcing = (out: Out = moved) => ({
+    handler: (_args: In, ctx: ToolContext): Out => {
+      if (out.tableIds.length > 0) ctx.announce({ tableIds: out.tableIds, summary: TOAST });
+      return out;
+    },
+  });
 
-  it('emits a pulse and a toast on SUCCESS with table ids', async () => {
-    const { spec } = makeSpec(pulsing);
+  it('emits a pulse and a toast on SUCCESS for what the handler announced', async () => {
+    const { spec } = makeSpec(announcing());
     const { call, pulses } = setup(spec);
     await call({ x: 1, y: 2 });
     expect(pulses.pulses()).toHaveLength(1);
     expect(pulses.pulses()[0]).toMatchObject({ toolName: 'test_tool', tableIds: ['table_5'] });
-    expect(pulses.latestToast()?.summary).toBe('Agent · test_tool → T5 (15.20m, 7.80m)');
+    expect(pulses.latestToast()?.summary).toBe(TOAST);
   });
 
-  it('emits nothing when the tool names no tables', async () => {
+  it('emits every announcement, keeping each delay', async () => {
     const { spec } = makeSpec({
-      ...pulsing,
-      handler: () => ({ success: false, message: 'Refused.', tableIds: [] }),
+      handler: (_args, ctx) => {
+        ctx.announce({ tableIds: ['table_2'], summary: TOAST });
+        ctx.announce({ tableIds: ['table_6'], summary: TOAST, delayMs: 250 });
+        return moved;
+      },
     });
+    const { call, pulses, clock } = setup(spec);
+    await call({ x: 1, y: 2 });
+    expect(pulses.pulses().map((p) => p.tableIds[0])).toEqual(['table_2']);
+    clock.advance(250);
+    expect(pulses.pulses().map((p) => p.tableIds[0])).toEqual(['table_2', 'table_6']);
+  });
+
+  it('emits nothing when the handler announces nothing', async () => {
+    const { spec } = makeSpec(announcing({ success: false, message: 'Refused.', tableIds: [] }));
     const { call, pulses } = setup(spec);
     await call({ x: 1, y: 2 });
     expect(pulses.pulses()).toEqual([]);
     expect(pulses.latestToast()).toBeNull();
   });
 
+  it('emits nothing when the result fails output validation', async () => {
+    const { spec } = makeSpec({
+      handler: (_args, ctx) => {
+        ctx.announce({ tableIds: ['table_5'], summary: TOAST });
+        return { ...moved, extra: true } as Out;
+      },
+    });
+    const { call, pulses } = setup(spec);
+    expect(asRejection(await call({ x: 1, y: 2 })).outcome).toBe('RUNTIME_ERROR');
+    expect(pulses.pulses()).toEqual([]);
+    expect(pulses.latestToast()).toBeNull();
+  });
+
   it('emits nothing for blocked, invalid, declined or failed calls', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { spec } = withApproval({ ...pulsing });
+    const { spec } = withApproval(announcing());
     const { call, acl, pulses } = setup(spec);
 
     expect(asRejection(await call({ x: 'bad', y: 2 })).outcome).toBe('VALIDATION_ERROR');
@@ -696,8 +724,8 @@ describe('ToolGuard activity pulses', () => {
     expect(pulses.latestToast()).toBeNull();
 
     const failing = makeSpec({
-      ...pulsing,
-      handler: () => {
+      handler: (_args, ctx) => {
+        ctx.announce({ tableIds: ['table_5'], summary: TOAST });
         throw new Error('boom');
       },
     });

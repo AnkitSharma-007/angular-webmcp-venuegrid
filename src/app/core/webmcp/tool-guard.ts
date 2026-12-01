@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { round1 } from '../domain/format';
 import { TIER_LABEL, type AuditOutcome, type PolicyTier } from '../domain/access-policy';
 import { AccessControlStore, type ApprovalRequestInput } from '../state/access-control-store';
-import { ActivityPulseStore } from '../state/activity-pulse-store';
+import { ActivityPulseStore, type PulseRequest } from '../state/activity-pulse-store';
 import { ID_FACTORY } from '../state/clock';
 import { VG_INVOCATION_SOURCE } from './tool-catalog';
 import type { ToolClientLike } from './webmcp-runtime';
@@ -22,6 +22,9 @@ export const AUDIT_PREVIEW_MAX = 400;
 export type ToolActor = 'agent' | 'simulator';
 export type ToolSource = 'external_agent' | 'dev_simulator';
 
+/** A halo (on `tableIds`) and a toast for something an agent changed. */
+export type ToolActivity = Omit<PulseRequest, 'toolName'>;
+
 export interface ToolContext {
   /** Pass this to every `StudioCommands` call so undo and the timeline name the right actor. */
   actor: ToolActor;
@@ -29,6 +32,12 @@ export interface ToolContext {
   /** Aborts when the caller gives up or the tool is unregistered (for example on route exit). */
   signal: AbortSignal | undefined;
   traceId: string;
+  /**
+   * Queues a halo and toast for a change the call made. ToolGuard shows them only after the result
+   * passes output validation and the budget, so an agent never sees an error for a call the canvas
+   * celebrated. Call it only when something changed.
+   */
+  announce(activity: ToolActivity): void;
 }
 
 /** The text and items the organizer sees; the guard adds tool name, tier and trace id. */
@@ -52,10 +61,6 @@ export interface VgToolSpec<I = unknown, O = unknown> {
   approval?: (args: I, ctx: ToolContext) => ApprovalPlan<O>;
   /** Runs inside the injection context, also after an approval wait (D9). */
   handler: (args: I, ctx: ToolContext) => O | Promise<O>;
-  /** Table ids to halo after a successful call. */
-  pulse?: (args: I, out: O) => readonly string[];
-  /** Toast text for the pulse. */
-  toast?: (args: I, out: O) => string;
   /** Shrinks a result that is over the 1,500-character budget. */
   fitToBudget?: (out: O) => O;
   /** The result when the organizer declines (with their note). */
@@ -195,11 +200,15 @@ export function createGuardedToolExecutor<I, O>(
     // Only the app's own symbol can select the simulator; any other value means an external agent.
     const source: ToolSource =
       client?.[VG_INVOCATION_SOURCE] === 'dev_simulator' ? 'dev_simulator' : 'external_agent';
+    const announced: ToolActivity[] = [];
     const ctx: ToolContext = {
       actor: source === 'dev_simulator' ? 'simulator' : 'agent',
       source,
       signal: client?.signal,
       traceId,
+      announce: (activity) => {
+        announced.push(activity);
+      },
     };
     const args = auditArgs(rawArgs);
 
@@ -254,7 +263,7 @@ export function createGuardedToolExecutor<I, O>(
       candidate: unknown,
       outcome: AuditOutcome,
       summary: ((out: O) => string) | string,
-      onDelivered?: (out: O) => void,
+      onDelivered?: () => void,
     ): GuardedResult<O> => {
       const checked = spec.output.safeParse(candidate);
       if (!checked.success)
@@ -275,7 +284,7 @@ export function createGuardedToolExecutor<I, O>(
         typeof summary === 'string' ? summary : summary(data),
         text.slice(0, AUDIT_PREVIEW_MAX),
       );
-      onDelivered?.(data);
+      onDelivered?.();
       return data;
     };
 
@@ -359,16 +368,13 @@ export function createGuardedToolExecutor<I, O>(
         // 5. The handler, back inside the injection context.
         const out = await runInInjectionContext(injector, () => spec.handler(input, ctx));
 
-        // 6-7. Output validation, budget, audit and pulse.
+        // 6-7. Output validation, budget, audit, then the activity the handler announced.
         return deliver(
           out,
           'SUCCESS',
           (data) => describeOutcome(spec.name, data),
-          (data) => {
-            const tableIds = spec.pulse?.(input, data) ?? [];
-            if (tableIds.length > 0) {
-              pulses.emit({ toolName: spec.name, tableIds, summary: spec.toast?.(input, data) });
-            }
+          () => {
+            for (const activity of announced) pulses.emit({ toolName: spec.name, ...activity });
           },
         );
       } catch (error) {

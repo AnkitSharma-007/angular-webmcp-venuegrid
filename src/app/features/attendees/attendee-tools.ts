@@ -1,7 +1,6 @@
 import { inject, type WebMcpToolDescriptor } from '@angular/core';
 import type { z } from 'zod';
 import { fullName, type PairingRule } from '../../core/domain/attendee';
-import { ActivityPulseStore } from '../../core/state/activity-pulse-store';
 import { AttendeeStore } from '../../core/state/attendee-store';
 import { LayoutAnalysis } from '../../core/state/layout-analysis';
 import { StudioCommands } from '../../core/state/studio-commands';
@@ -156,8 +155,7 @@ const DEFINE_PAIRING_RULE_SPEC: VgToolSpec<RuleInput, RuleOutput> = {
     const seatedAt = rule.attendeeIds
       .map((id) => roster.byId().get(id)?.tableId)
       .filter((tableId): tableId is string => typeof tableId === 'string');
-    inject(ActivityPulseStore).emit({
-      toolName: 'define_pairing_rule',
+    ctx.announce({
       tableIds: [...new Set(seatedAt)],
       summary: `Agent · define_pairing_rule → ${rule.id} created`,
     });
