@@ -48,7 +48,7 @@ describe('app routes', () => {
 
   it.each([
     ['studio', STUDIO_ROUTES, 1],
-    ['attendees', ATTENDEES_ROUTES, 0],
+    ['attendees', ATTENDEES_ROUTES, 1],
   ])(
     '%s provides its route-scoped tools as one provider set (%i)',
     (_view, featureRoutes, providerCount) => {

@@ -1,6 +1,11 @@
 import { Service, inject } from '@angular/core';
 import type { Actor } from '../domain/access-policy';
-import { fullName, type Attendee } from '../domain/attendee';
+import {
+  fullName,
+  type Attendee,
+  type PairingRule,
+  type PairingRuleType,
+} from '../domain/attendee';
 import { MAX_TABLES, type QuickFix, type TableNode, type TableShape } from '../domain/venue';
 import type { SeatingAssignment } from '../engine/auto-seating';
 import { fmtM, round2 } from '../engine/geometry';
@@ -299,6 +304,41 @@ export class StudioCommands {
       detail,
     );
     return { ok: true, changed: true, appliedCount: valid.length, skippedCount };
+  }
+
+  /**
+   * Adds a pairing rule with the next id (`rule_04`). Rules are not part of the undo snapshot, so
+   * this is logged but is not an undo step. Callers check for duplicates and contradictions first.
+   */
+  addPairingRule(
+    input: { type: PairingRuleType; attendeeIdA: string; attendeeIdB: string; reason: string },
+    by: Actor = 'human',
+  ): CommandResult<{ rule: PairingRule }> {
+    const first = this.roster.byId().get(input.attendeeIdA);
+    if (!first) return this.unknownAttendee(input.attendeeIdA);
+    const second = this.roster.byId().get(input.attendeeIdB);
+    if (!second) return this.unknownAttendee(input.attendeeIdB);
+
+    const numbers = this.roster
+      .rules()
+      .map((r) => /^rule_(\d+)$/.exec(r.id)?.[1])
+      .filter((n) => n !== undefined)
+      .map(Number);
+    const next = (numbers.length > 0 ? Math.max(...numbers) : this.roster.rules().length) + 1;
+    const rule: PairingRule = {
+      id: `rule_${String(next).padStart(2, '0')}`,
+      type: input.type,
+      attendeeIds: [first.id, second.id],
+      reason: input.reason.trim(),
+    };
+    this.roster.addRule(rule);
+    this.log.append({
+      actor: by,
+      label: `Added a rule: ${input.type === 'keep_apart' ? 'keep apart' : 'seat together'} ${fullName(first)} and ${fullName(second)}`,
+      detail: rule.reason,
+      undoable: false,
+    });
+    return { ok: true, changed: true, rule };
   }
 
   /** Applies the machine-readable version of a suggested fix (D23). */

@@ -423,4 +423,64 @@ describe('StudioCommands', () => {
       });
     });
   });
+
+  describe('addPairingRule', () => {
+    const input = {
+      type: 'keep_apart',
+      attendeeIdA: 'att_12',
+      attendeeIdB: 'att_13',
+      reason: ' Share a manager ',
+    } as const;
+
+    it('adds the next numbered rule and logs it without an undo step', () => {
+      const ctx = setup();
+
+      const result = ctx.commands.addPairingRule(input, 'agent');
+
+      expect(result).toEqual({
+        ok: true,
+        changed: true,
+        rule: {
+          id: 'rule_04',
+          type: 'keep_apart',
+          attendeeIds: ['att_12', 'att_13'],
+          reason: 'Share a manager',
+        },
+      });
+      expect(ctx.roster.rules().map((rule) => rule.id)).toEqual([
+        'rule_01',
+        'rule_02',
+        'rule_03',
+        'rule_04',
+      ]);
+      expect(ctx.floorPlan.canUndo()).toBe(false);
+      expect(ctx.log.entries()[0]).toEqual(
+        expect.objectContaining({
+          actor: 'agent',
+          label: 'Added a rule: keep apart Hannah Kim and Arjun Patel',
+          detail: 'Share a manager',
+          undoable: false,
+        }),
+      );
+    });
+
+    it('numbers after the highest id even when a rule was removed', () => {
+      const ctx = setup();
+      ctx.roster.setRules(ctx.roster.rules().filter((rule) => rule.id !== 'rule_02'));
+
+      expect(ctx.commands.addPairingRule(input)).toMatchObject({ rule: { id: 'rule_04' } });
+    });
+
+    it('refuses an unknown attendee and changes nothing', () => {
+      const ctx = setup();
+
+      expect(ctx.commands.addPairingRule({ ...input, attendeeIdB: 'att_99' })).toEqual({
+        ok: false,
+        code: 'UNKNOWN_ATTENDEE',
+        message: 'No attendee with id "att_99".',
+      });
+      expect(ctx.roster.rules()).toHaveLength(3);
+      expect(ctx.log.entries()).toHaveLength(0);
+    });
+  });
 });
