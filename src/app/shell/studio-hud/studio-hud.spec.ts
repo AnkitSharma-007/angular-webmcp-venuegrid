@@ -33,7 +33,10 @@ describe('StudioHud', () => {
     TestBed.overrideProvider(WebMcpBridge, { useValue: { toolCount, runtimeMode } });
     if (options.issueCount !== undefined) {
       TestBed.overrideProvider(LayoutAnalysis, {
-        useValue: { issueCount: signal(options.issueCount) },
+        useValue: {
+          issueCount: signal(options.issueCount),
+          isClear: signal(options.issueCount === 0),
+        },
       });
     }
     navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

@@ -89,7 +89,7 @@ export class StudioHud {
   // Layout health ------------------------------------------------------------------------------
 
   protected readonly issueCount = computed(() => this.analysis.issueCount());
-  protected readonly isClear = computed(() => this.issueCount() === 0);
+  protected readonly isClear = this.analysis.isClear;
 
   protected readonly healthText = computed(() => {
     const count = this.issueCount();
