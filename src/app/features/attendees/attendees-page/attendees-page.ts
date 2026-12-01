@@ -34,6 +34,7 @@ import { AttendeeStore } from '../../../core/state/attendee-store';
 import { CLOCK } from '../../../core/state/clock';
 import { FloorPlanStore } from '../../../core/state/floor-plan-store';
 import { StudioCommands } from '../../../core/state/studio-commands';
+import { AttendeeForm } from '../attendee-form/attendee-form';
 
 /** How long typing must pause before the roster is filtered. */
 export const SEARCH_DEBOUNCE_MS = 150;
@@ -93,6 +94,7 @@ interface RuleCard {
 @Component({
   selector: 'vg-attendees-page',
   imports: [
+    AttendeeForm,
     MatButton,
     MatCell,
     MatCellDef,

@@ -1,0 +1,167 @@
+<section class="card" aria-labelledby="vg-enroll-title">
+  <header class="head">
+    <span class="vg-eyebrow" id="vg-enroll-title">Enroll attendee</span>
+    <p class="tool-badge">
+      <span class="tool-dot" aria-hidden="true"></span>
+      Implicit Signal Form WebMCP Tool
+    </p>
+    <button
+      type="button"
+      class="schema-toggle"
+      aria-controls="vg-enroll-schema"
+      [attr.aria-expanded]="schemaOpen()"
+      (click)="toggleSchema()"
+    >
+      <mat-icon aria-hidden="true">{{ schemaOpen() ? 'expand_less' : 'expand_more' }}</mat-icon>
+      Inferred schema
+    </button>
+    @if (schemaOpen()) {
+      <div id="vg-enroll-schema" class="schema">
+        @if (inferredSchema(); as schema) {
+          <p class="schema-name vg-mono">{{ toolName }}</p>
+          <pre class="schema-body vg-mono">{{ schema }}</pre>
+        } @else {
+          <p class="schema-empty">
+            The tool is not registered yet. WebMCP needs a secure context; open the app on localhost
+            or HTTPS.
+          </p>
+        }
+      </div>
+    }
+  </header>
+
+  @if (intact()) {
+    <form class="form" novalidate (submit)="submitAsOrganizer($event)">
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label" for="vg-enroll-first">First name</label>
+          <input
+            id="vg-enroll-first"
+            class="input"
+            type="text"
+            autocomplete="off"
+            [formField]="attendeeForm.firstName"
+          />
+          @let first = attendeeForm.firstName();
+          @if (first.touched() && first.errors()[0]; as problem) {
+            <p class="error" role="alert">{{ problem.message }}</p>
+          }
+        </div>
+        <div class="field">
+          <label class="field-label" for="vg-enroll-last">Last name</label>
+          <input
+            id="vg-enroll-last"
+            class="input"
+            type="text"
+            autocomplete="off"
+            [formField]="attendeeForm.lastName"
+          />
+          @let last = attendeeForm.lastName();
+          @if (last.touched() && last.errors()[0]; as problem) {
+            <p class="error" role="alert">{{ problem.message }}</p>
+          }
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="vg-enroll-company">Company</label>
+        <input
+          id="vg-enroll-company"
+          class="input"
+          type="text"
+          autocomplete="off"
+          [formField]="attendeeForm.company"
+        />
+        @let company = attendeeForm.company();
+        @if (company.touched() && company.errors()[0]; as problem) {
+          <p class="error" role="alert">{{ problem.message }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="vg-enroll-role">Role</label>
+        <input
+          id="vg-enroll-role"
+          class="input"
+          type="text"
+          autocomplete="off"
+          [formField]="attendeeForm.role"
+        />
+        @let role = attendeeForm.role();
+        @if (role.touched() && role.errors()[0]; as problem) {
+          <p class="error" role="alert">{{ problem.message }}</p>
+        }
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label" for="vg-enroll-dietary">Dietary option</label>
+          <select
+            #dietary
+            id="vg-enroll-dietary"
+            class="input"
+            (change)="setDietary(dietary.value)"
+          >
+            @for (option of dietaryOptions; track option.value) {
+              <option
+                [value]="option.value"
+                [selected]="option.value === attendeeForm.dietaryOption().value()"
+              >
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </div>
+        <div class="field vip">
+          <span class="field-label" id="vg-enroll-vip-label">VIP guest</span>
+          <mat-slide-toggle
+            aria-labelledby="vg-enroll-vip-label"
+            [checked]="attendeeForm.isVip().value()"
+            (change)="setVip($event.checked)"
+          />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="vg-enroll-tags">Tags</label>
+        <mat-chip-grid #tagGrid aria-label="Tags" class="tags">
+          @for (tag of tags(); track tag) {
+            <mat-chip-row (removed)="removeTag(tag)">
+              {{ tag }}
+              <button matChipRemove type="button" [attr.aria-label]="'Remove tag ' + tag">
+                <mat-icon aria-hidden="true">cancel</mat-icon>
+              </button>
+            </mat-chip-row>
+          }
+          <input
+            id="vg-enroll-tags"
+            class="tag-input"
+            placeholder="Add a tag and press Enter"
+            autocomplete="off"
+            [attr.maxlength]="tagMax"
+            [matChipInputFor]="tagGrid"
+            [matChipInputAddOnBlur]="true"
+            (matChipInputTokenEnd)="addTag($event)"
+          />
+        </mat-chip-grid>
+        @if (tagHint(); as hint) {
+          <p class="hint" role="status">{{ hint }}</p>
+        } @else {
+          <p class="hint muted">{{ tags().length }}/{{ tagLimit }} tags</p>
+        }
+      </div>
+
+      @for (problem of formErrors(); track problem.message) {
+        <p class="error form-error" role="alert">{{ problem.message }}</p>
+      }
+
+      <div class="actions">
+        <button mat-flat-button type="submit">Enroll attendee</button>
+      </div>
+
+      @if (notice(); as message) {
+        <p class="notice" role="status">{{ message }}</p>
+      }
+    </form>
+  }
+</section>

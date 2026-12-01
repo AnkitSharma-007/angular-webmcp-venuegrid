@@ -40,6 +40,12 @@ export interface NewTableInput {
   isVipZone?: boolean;
 }
 
+/** What an enrollment supplies; the command adds the id, no table and no pin. */
+export type NewAttendeeInput = Pick<
+  Attendee,
+  'firstName' | 'lastName' | 'company' | 'role' | 'dietaryOption' | 'isVip' | 'tags'
+>;
+
 /** Fields `updateTable` may change. Position has `moveTable`, the lock has `setTablePinned`. */
 export type TablePatch = Partial<
   Pick<
@@ -339,6 +345,43 @@ export class StudioCommands {
       undoable: false,
     });
     return { ok: true, changed: true, rule };
+  }
+
+  /**
+   * Adds a guest to the roster with the next id (`att_25`), unseated and unpinned. Guests are not
+   * part of the undo snapshot, so this is logged but is not an undo step. Callers check for
+   * duplicates first.
+   */
+  enrollAttendee(
+    input: NewAttendeeInput,
+    by: Actor = 'human',
+  ): CommandResult<{ attendee: Attendee }> {
+    const numbers = this.roster
+      .attendees()
+      .map((a) => /^att_(\d+)$/.exec(a.id)?.[1])
+      .filter((n) => n !== undefined)
+      .map(Number);
+    const next = (numbers.length > 0 ? Math.max(...numbers) : this.roster.attendees().length) + 1;
+    const attendee: Attendee = {
+      id: `att_${String(next).padStart(2, '0')}`,
+      firstName: input.firstName.trim(),
+      lastName: input.lastName.trim(),
+      company: input.company.trim(),
+      role: input.role.trim(),
+      dietaryOption: input.dietaryOption,
+      isVip: input.isVip,
+      tags: [...input.tags],
+      tableId: null,
+      pinned: false,
+    };
+    this.roster.addAttendee(attendee);
+    this.log.append({
+      actor: by,
+      label: `Enrolled ${fullName(attendee)}`,
+      detail: `${attendee.company} · ${attendee.role}`,
+      undoable: false,
+    });
+    return { ok: true, changed: true, attendee };
   }
 
   /** Applies the machine-readable version of a suggested fix (D23). */

@@ -483,4 +483,68 @@ describe('StudioCommands', () => {
       expect(ctx.log.entries()).toHaveLength(0);
     });
   });
+  describe('enrollAttendee', () => {
+    const input = {
+      firstName: ' Priya ',
+      lastName: 'Nair',
+      company: 'Northwind Labs',
+      role: 'Product Lead',
+      dietaryOption: 'vegetarian',
+      isVip: true,
+      tags: ['Speaker'],
+    } as const;
+
+    it('adds the next numbered guest, unseated and unpinned, and logs it without an undo step', () => {
+      const ctx = setup();
+
+      const result = ctx.commands.enrollAttendee({ ...input, tags: [...input.tags] }, 'agent');
+
+      expect(result).toEqual({
+        ok: true,
+        changed: true,
+        attendee: {
+          id: 'att_25',
+          firstName: 'Priya',
+          lastName: 'Nair',
+          company: 'Northwind Labs',
+          role: 'Product Lead',
+          dietaryOption: 'vegetarian',
+          isVip: true,
+          tags: ['Speaker'],
+          tableId: null,
+          pinned: false,
+        },
+      });
+      expect(ctx.roster.attendees()).toHaveLength(25);
+      expect(ctx.roster.unassigned()).toHaveLength(4);
+      expect(ctx.floorPlan.canUndo()).toBe(false);
+      expect(ctx.log.entries()[0]).toEqual(
+        expect.objectContaining({
+          actor: 'agent',
+          label: 'Enrolled Priya Nair',
+          detail: 'Northwind Labs · Product Lead',
+          undoable: false,
+        }),
+      );
+    });
+
+    it('numbers after the highest id even when a guest was removed', () => {
+      const ctx = setup();
+      ctx.roster.setAttendees(ctx.roster.attendees().filter((a) => a.id !== 'att_10'));
+
+      expect(ctx.commands.enrollAttendee({ ...input, tags: ['General'] })).toMatchObject({
+        attendee: { id: 'att_25' },
+      });
+    });
+
+    it('does not share the tags array with the caller', () => {
+      const ctx = setup();
+      const tags = ['General'];
+
+      ctx.commands.enrollAttendee({ ...input, tags });
+      tags.push('Changed');
+
+      expect(ctx.roster.byId().get('att_25')?.tags).toEqual(['General']);
+    });
+  });
 });

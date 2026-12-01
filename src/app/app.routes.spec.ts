@@ -48,9 +48,9 @@ describe('app routes', () => {
 
   it.each([
     ['studio', STUDIO_ROUTES, 1],
-    ['attendees', ATTENDEES_ROUTES, 1],
+    ['attendees', ATTENDEES_ROUTES, 2],
   ])(
-    '%s provides its route-scoped tools as one provider set (%i)',
+    '%s provides its route-scoped tools (and, for attendees, Signal Forms support): %i provider sets',
     (_view, featureRoutes, providerCount) => {
       expect(featureRoutes[0].providers).toHaveLength(providerCount);
     },

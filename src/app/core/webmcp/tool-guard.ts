@@ -131,7 +131,8 @@ function jsonSafe(value: unknown, depth: number): unknown {
   }
 }
 
-function auditArgs(rawArgs: unknown): Record<string, unknown> {
+/** A JSON-safe, size-limited copy of the call's arguments, as stored on an audit line. */
+export function auditArgs(rawArgs: unknown): Record<string, unknown> {
   if (rawArgs === undefined || rawArgs === null) return {};
   const safe = jsonSafe(rawArgs, 0);
   if (typeof safe === 'object' && safe !== null && !Array.isArray(safe))

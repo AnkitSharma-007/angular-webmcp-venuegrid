@@ -1,3 +1,4 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { FakeClock } from '../../../../testing/fake-clock';
@@ -5,7 +6,15 @@ import { provideVgTestingCore } from '../../../../testing/testing-providers';
 import { AttendeeStore } from '../../../core/state/attendee-store';
 import { ActivityLog } from '../../../core/state/activity-log';
 import { CLOCK } from '../../../core/state/clock';
+import { AttendeeForm } from '../attendee-form/attendee-form';
 import { AttendeesPage, SEARCH_DEBOUNCE_MS } from './attendees-page';
+
+@Component({
+  selector: 'vg-attendee-form',
+  template: '<p class="form-stub">form</p>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class FormStub {}
 
 describe('AttendeesPage', () => {
   let fixture: ComponentFixture<AttendeesPage>;
@@ -20,6 +29,10 @@ describe('AttendeesPage', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [...provideVgTestingCore()] });
+    TestBed.overrideComponent(AttendeesPage, {
+      remove: { imports: [AttendeeForm] },
+      add: { imports: [FormStub] },
+    });
     clock = TestBed.inject(CLOCK) as FakeClock;
     fixture = TestBed.createComponent(AttendeesPage);
     host = fixture.nativeElement as HTMLElement;
