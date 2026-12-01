@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FakeClock } from '../../../../testing/fake-clock';
 import { TEST_NOW, provideVgTestingCore } from '../../../../testing/testing-providers';
+import type { AuditOutcome, ToolAuditRecord } from '../../../core/domain/access-policy';
 import { AccessControlStore } from '../../../core/state/access-control-store';
 import { CLOCK } from '../../../core/state/clock';
 import { ControlsPage } from './controls-page';
@@ -37,9 +38,9 @@ describe('ControlsPage', () => {
   const capabilityNames = (tier: string): string[] =>
     [...card(tier).querySelectorAll('.cap-name')].map((el) => text(el));
   const button = (label: string): HTMLButtonElement =>
-    all('button').find((el) => text(el) === label) as HTMLButtonElement;
+    all('button').find((el) => text(el).includes(label)) as HTMLButtonElement;
   const durationChip = (label: string): HTMLElement =>
-    all('mat-chip-option').find((chip) => text(chip) === label)!;
+    all('.duration mat-chip-option').find((chip) => text(chip) === label)!;
 
   async function pickDuration(label: string): Promise<void> {
     durationChip(label).querySelector<HTMLElement>('.mdc-evolution-chip__action--primary')!.click();
@@ -140,7 +141,7 @@ describe('ControlsPage', () => {
   });
 
   it('offers 5m, 15m, 30m and No Expiry, with 15m chosen', () => {
-    expect(all('mat-chip-option').map((chip) => text(chip))).toEqual([
+    expect(all('.duration mat-chip-option').map((chip) => text(chip))).toEqual([
       '5m',
       '15m',
       '30m',
@@ -227,5 +228,264 @@ describe('ControlsPage', () => {
     expect(text(host.querySelector('.status-text'))).toBe('Policy expired');
     expect(text(host.querySelector('.status-time'))).toBe('Expired');
     expect(button('Activate Policy')).toBeDefined();
+  });
+  describe('telemetry and audit history', () => {
+    type Seed = Pick<ToolAuditRecord, 'toolName' | 'outcome' | 'summary'> &
+      Partial<Pick<ToolAuditRecord, 'approval' | 'args' | 'resultPreview' | 'source'>>;
+
+    const SEEDS: readonly Seed[] = [
+      { toolName: 'inspect_venue_state', outcome: 'SUCCESS', summary: 'Read the floor.' },
+      {
+        toolName: 'seat_attendee',
+        outcome: 'VALIDATION_ERROR',
+        summary: 'Rejected: x: expected number, received string.',
+        args: { x: 'twelve' },
+      },
+      {
+        toolName: 'reposition_table',
+        outcome: 'POLICY_BLOCKED',
+        summary: '"reposition_table" requires the Floor & Attendees session policy.',
+      },
+      {
+        toolName: 'propose_auto_seating',
+        outcome: 'SUCCESS',
+        summary: 'Seated 3 guests.',
+        approval: 'approved',
+        args: { groupByDietary: true },
+        resultPreview: '{"success":true}',
+      },
+      {
+        toolName: 'reset_venue_layout',
+        outcome: 'DECLINED_BY_USER',
+        summary: 'Organizer declined: "not now".',
+        approval: 'declined',
+      },
+      {
+        toolName: 'enroll_attendee',
+        outcome: 'VALIDATION_ERROR',
+        summary: 'Rejected: injected: unknown property.',
+        source: 'signal_form',
+      },
+    ];
+
+    async function seed(): Promise<void> {
+      for (const entry of SEEDS) {
+        acl.recordAudit({ source: 'external_agent', ...entry });
+        clock.advance(1_000);
+      }
+      await settle();
+    }
+
+    const rows = (): HTMLElement[] => all('tr.audit-row');
+    const tools = (): string[] => rows().map((row) => text(row.querySelector('td:nth-child(2)')));
+    const tile = (id: string): string => text(host.querySelector(`[data-tile="${id}"] dd`));
+    const outcomeChip = (label: string): HTMLElement =>
+      all('.audit-outcomes mat-chip-option').find((chip) => text(chip) === label)!;
+
+    async function pickOutcome(label: string): Promise<void> {
+      outcomeChip(label)
+        .querySelector<HTMLElement>('.mdc-evolution-chip__action--primary')!
+        .click();
+      await settle();
+    }
+
+    async function searchAudit(value: string): Promise<void> {
+      const box = host.querySelector<HTMLInputElement>('.audit-search input')!;
+      box.value = value;
+      box.dispatchEvent(new Event('input'));
+      await settle();
+    }
+
+    it('starts with zeros and an empty-state message', () => {
+      expect(
+        all('.tile').map(
+          (el) => `${text(el.querySelector('dt'))}: ${text(el.querySelector('dd'))}`,
+        ),
+      ).toEqual([
+        'Total Calls: 0',
+        'Blocked by Policy: 0',
+        'Blocked by Zod Validation: 0',
+        'Approved by Organizer: 0',
+        'Declined by Organizer: 0',
+      ]);
+      expect(rows()).toHaveLength(0);
+      expect(text(host.querySelector('.audit .empty p'))).toBe(
+        'No tool calls yet. Try the Simulator in the WebMCP Inspector.',
+      );
+      expect(button('Export Audit JSON').disabled).toBe(true);
+    });
+
+    it('counts the telemetry from the audit records', async () => {
+      await seed();
+
+      expect(tile('total')).toBe('6');
+      expect(tile('policy')).toBe('1');
+      expect(tile('zod')).toBe('2');
+      expect(tile('approved')).toBe('1');
+      expect(tile('declined')).toBe('1');
+      expect(host.querySelector('[data-tile="total"] dd')?.classList).toContain('vg-mono');
+    });
+
+    it('lists the newest call first, with its time, source, outcome and duration', async () => {
+      await seed();
+
+      expect(tools()[0]).toBe('enroll_attendee');
+      expect(tools().at(-1)).toBe('inspect_venue_state');
+      const newest = rows()[0];
+      expect(text(newest.querySelector('td:nth-child(3)'))).toBe('Signal Form');
+      expect(text(newest.querySelector('.outcome'))).toBe('Validation error');
+      expect(text(newest.querySelector('td:nth-child(5)'))).toBe('0 ms');
+      expect(text(newest.querySelector('td:nth-child(1)'))).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+    });
+
+    it('filters by VALIDATION_ERROR', async () => {
+      await seed();
+
+      await pickOutcome('Validation error');
+
+      expect(tools()).toEqual(['enroll_attendee', 'seat_attendee']);
+      expect(
+        rows().every(
+          (row) =>
+            row.querySelector('.outcome')?.getAttribute('data-outcome') ===
+            ('VALIDATION_ERROR' satisfies AuditOutcome),
+        ),
+      ).toBe(true);
+    });
+
+    it('combines several outcomes, and shows everything again when none is chosen', async () => {
+      await seed();
+
+      await pickOutcome('Validation error');
+      await pickOutcome('Policy blocked');
+      expect(tools()).toEqual(['enroll_attendee', 'reposition_table', 'seat_attendee']);
+
+      await pickOutcome('Validation error');
+      await pickOutcome('Policy blocked');
+      expect(rows()).toHaveLength(6);
+    });
+
+    it('searches the tool name and the summary', async () => {
+      await seed();
+
+      await searchAudit('SEAT');
+      expect(tools()).toEqual(['propose_auto_seating', 'seat_attendee']);
+
+      await searchAudit('not now');
+      expect(tools()).toEqual(['reset_venue_layout']);
+    });
+
+    it('explains an empty filter result and clears the filters', async () => {
+      await seed();
+      await pickOutcome('Success');
+      await searchAudit('zzz');
+
+      expect(rows()).toHaveLength(0);
+      expect(text(host.querySelector('.audit .empty p'))).toBe(
+        'No tool calls match these filters.',
+      );
+
+      button('Clear filters').click();
+      await settle();
+      expect(rows()).toHaveLength(6);
+      expect(host.querySelector<HTMLInputElement>('.audit-search input')!.value).toBe('');
+    });
+
+    it('expands a row to show pretty JSON for the arguments and the result preview', async () => {
+      await seed();
+      const row = rows().find((el) => text(el).includes('propose_auto_seating'))!;
+      const toggle = row.querySelector<HTMLButtonElement>('.expand')!;
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(host.querySelector('.detail')).toBeNull();
+
+      toggle.click();
+      await settle();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      const [args, result] = all('.detail .json');
+      expect(args.textContent).toBe('{\n  "groupByDietary": true\n}');
+      expect(result.textContent).toBe('{"success":true}');
+
+      toggle.click();
+      await settle();
+      expect(host.querySelector('.detail')).toBeNull();
+    });
+
+    it('says when a call has no recorded result, and keeps one row open at a time', async () => {
+      await seed();
+      rows()[0].click();
+      await settle();
+      expect(text(all('.detail .json')[1])).toBe('No result was recorded.');
+
+      rows()[1].click();
+      await settle();
+      expect(all('.detail')).toHaveLength(1);
+    });
+
+    describe('export', () => {
+      const created: Blob[] = [];
+      const clicked: HTMLAnchorElement[] = [];
+      let revoke: ReturnType<typeof vi.fn>;
+      let originalCreate: typeof URL.createObjectURL | undefined;
+      let originalRevoke: typeof URL.revokeObjectURL | undefined;
+
+      beforeEach(() => {
+        created.length = 0;
+        clicked.length = 0;
+        originalCreate = URL.createObjectURL;
+        originalRevoke = URL.revokeObjectURL;
+        revoke = vi.fn();
+        URL.createObjectURL = (blob: Blob | MediaSource): string => {
+          created.push(blob as Blob);
+          return 'blob:venuegrid-test';
+        };
+        URL.revokeObjectURL = revoke as unknown as typeof URL.revokeObjectURL;
+        // jsdom cannot navigate, so a click on the download link is recorded instead.
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+          this: HTMLAnchorElement,
+        ) {
+          clicked.push(this);
+        });
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+        URL.createObjectURL = originalCreate as typeof URL.createObjectURL;
+        URL.revokeObjectURL = originalRevoke as typeof URL.revokeObjectURL;
+      });
+
+      const readText = (blob: Blob): Promise<string> =>
+        new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (): void => resolve(String(reader.result));
+          reader.onerror = (): void => reject(reader.error);
+          reader.readAsText(blob);
+        });
+
+      it('saves the whole log as venuegrid-audit-{yyyyMMdd-HHmmss}.json and releases the URL', async () => {
+        await seed();
+        await pickOutcome('Success'); // a filter does not narrow the export
+
+        button('Export Audit JSON').click();
+        await vi.waitFor(() => expect(clicked).toHaveLength(1));
+
+        const d = new Date(clock.now());
+        const p = (n: number): string => String(n).padStart(2, '0');
+        expect(clicked[0].download).toBe(
+          `venuegrid-audit-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`,
+        );
+        expect(clicked[0].href).toBe('blob:venuegrid-test');
+        expect(created).toHaveLength(1);
+        expect(created[0].type).toBe('application/json');
+
+        const exported = JSON.parse(await readText(created[0])) as ToolAuditRecord[];
+        expect(exported).toEqual(acl.audit());
+        expect(exported).toHaveLength(6);
+        expect(exported[0].toolName).toBe('enroll_attendee');
+
+        await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:venuegrid-test'));
+        expect(document.querySelector('a[download]')).toBeNull();
+      });
+    });
   });
 });
