@@ -138,6 +138,7 @@ describe('layout rules: spatial', () => {
     it('picks the only unpinned table as the mover even when it comes first', () => {
       const [v] = evaluateLayoutRules(input({ tables: [a(), b({ x: 7.65, pinned: true })] }));
       expect(v.entityIds).toEqual(['a', 'b']);
+      expect(v.id).toBe('INSUFFICIENT_WALKWAY:b+a');
       expect(v.suggestedFix).toMatch(
         /^Move unpinned "a" at least 0\.55m farther away \(e\.g\., x <= /,
       );
@@ -155,6 +156,16 @@ describe('layout rules: spatial', () => {
       );
     });
 
+    it('keeps the same id whichever table is pinned', () => {
+      const ids = [
+        [a(), b({ x: 7.65 })],
+        [a({ pinned: true }), b({ x: 7.65 })],
+        [a(), b({ x: 7.65, pinned: true })],
+        [a({ pinned: true }), b({ x: 7.65, pinned: true })],
+      ].map((tables) => evaluateLayoutRules(input({ tables }))[0].id);
+      expect(new Set(ids)).toEqual(new Set(['INSUFFICIENT_WALKWAY:b+a']));
+    });
+
     it('does not report a gap of exactly the minimum walkway', () => {
       expect(evaluateLayoutRules(input({ tables: [a(), b({ x: 8.2 })] }))).toEqual([]);
     });
@@ -164,6 +175,7 @@ describe('layout rules: spatial', () => {
         input({ tables: [a({ pinned: true }), b({ x: 7.65, pinned: true })] }),
       );
       expect(v.entityIds).toEqual(['a', 'b']);
+      expect(v.id).toBe('INSUFFICIENT_WALKWAY:b+a');
       expect(v.message).toBe(
         'Walkway too narrow: "a" is 0.65m from "b" (minimum clearance is 1.20m).',
       );

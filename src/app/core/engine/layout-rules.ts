@@ -348,16 +348,13 @@ function tablePairs({ tables, venue }: LayoutInput): RuleViolation[] {
         suggestedFix = `Move unpinned "${mover.id}" at least ${fmtM(deficit)} farther away${example(sep)}.`;
         quickFix = moveFix(mover, sep, venue);
       }
+      const code = overlap ? 'TABLE_OVERLAP' : 'INSUFFICIENT_WALKWAY';
       const entityIds = mover === null ? [a.id, b.id] : [mover.id, other.id];
-      result.push(
-        violation(
-          overlap ? 'TABLE_OVERLAP' : 'INSUFFICIENT_WALKWAY',
-          entityIds,
-          message,
-          suggestedFix,
-          quickFix,
-        ),
-      );
+      const found = violation(code, entityIds, message, suggestedFix, quickFix);
+      // `entityIds` puts the mover first, but the id keeps one order (the later table first) so
+      // pinning either table does not turn an existing issue into a new one.
+      found.id = violationId(code, [b.id, a.id]);
+      result.push(found);
     }
   }
   return result;
