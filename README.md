@@ -311,7 +311,8 @@ which one is active.
 ## Storage and reset
 
 VenueGrid keeps its state in `localStorage` under these keys. Every value is validated when it is loaded; an
-invalid value is replaced by its default. Nothing leaves your browser.
+invalid value is replaced by its default, except the session policy: an invalid saved policy loads as revoked,
+never as a fresh grant. Nothing leaves your browser.
 
 | Key                       | Content                                         |
 | ------------------------- | ----------------------------------------------- |

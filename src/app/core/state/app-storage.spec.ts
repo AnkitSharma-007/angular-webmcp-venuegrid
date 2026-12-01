@@ -59,6 +59,34 @@ describe('AppStorage', () => {
     expect(storage.snapshot()[STORAGE_KEYS.ui]).toBe(stored);
   });
 
+  it('passes an invalid value to onInvalid and uses what it returns', () => {
+    const stored = JSON.stringify({ showClearances: 'yes', showLabels: true });
+    const { appStorage } = setup(new MemoryStorage({ [STORAGE_KEYS.ui]: stored }));
+    const onInvalid = vi.fn(() => ({ showClearances: true, showLabels: true }));
+
+    expect(appStorage.read(STORAGE_KEYS.ui, UiSchema, UI_DEFAULT, onInvalid)).toEqual({
+      showClearances: true,
+      showLabels: true,
+    });
+    expect(onInvalid).toHaveBeenCalledWith({ showClearances: 'yes', showLabels: true });
+  });
+
+  it('gives onInvalid undefined for unreadable JSON and uses the fallback when it returns null', () => {
+    const { appStorage } = setup(new MemoryStorage({ [STORAGE_KEYS.ui]: '{not json' }));
+    const onInvalid = vi.fn(() => null);
+
+    expect(appStorage.read(STORAGE_KEYS.ui, UiSchema, UI_DEFAULT, onInvalid)).toEqual(UI_DEFAULT);
+    expect(onInvalid).toHaveBeenCalledWith(undefined);
+  });
+
+  it('never calls onInvalid when nothing is stored', () => {
+    const { appStorage } = setup();
+    const onInvalid = vi.fn(() => null);
+
+    expect(appStorage.read(STORAGE_KEYS.ui, UiSchema, UI_DEFAULT, onInvalid)).toEqual(UI_DEFAULT);
+    expect(onInvalid).not.toHaveBeenCalled();
+  });
+
   it('rejects unknown extra fields from strict schemas', () => {
     const stored = JSON.stringify({ showClearances: true, showLabels: true, extra: 1 });
     const { appStorage } = setup(new MemoryStorage({ [STORAGE_KEYS.ui]: stored }));

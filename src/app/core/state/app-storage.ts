@@ -102,10 +102,17 @@ export class AppStorage {
   private readonly storage = inject(KEY_VALUE_STORAGE);
 
   /**
-   * Returns the stored value when it parses and passes `schema`; otherwise `fallback`. Invalid
-   * data logs `console.warn` and stays in storage untouched until the next `write`.
+   * Returns the stored value when it parses and passes `schema`, and `fallback` when nothing is
+   * stored. A stored value that is unreadable or fails `schema` logs `console.warn` and goes to
+   * `onInvalid` (with the parsed JSON, or `undefined` when it is not JSON); `fallback` is used when
+   * there is no `onInvalid` or it returns `null`. Reading never changes what is stored.
    */
-  read<T>(key: StorageKey, schema: z.ZodType<T>, fallback: T): T {
+  read<T>(
+    key: StorageKey,
+    schema: z.ZodType<T>,
+    fallback: T,
+    onInvalid?: (stored: unknown) => T | null,
+  ): T {
     let raw: string | null;
     try {
       raw = this.storage.getItem(key);
@@ -114,19 +121,20 @@ export class AppStorage {
     }
     if (raw === null) return fallback;
 
+    const invalid = (stored: unknown): T => onInvalid?.(stored) ?? fallback;
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
     } catch {
-      console.warn(`[VenueGrid] Ignoring unreadable stored value for "${key}"; using the default.`);
-      return fallback;
+      console.warn(`[VenueGrid] Ignoring unreadable stored value for "${key}".`);
+      return invalid(undefined);
     }
     const result = schema.safeParse(parsed);
     if (!result.success) {
       console.warn(
-        `[VenueGrid] Ignoring stored value for "${key}" that no longer matches its schema; using the default.`,
+        `[VenueGrid] Ignoring stored value for "${key}" that no longer matches its schema.`,
       );
-      return fallback;
+      return invalid(parsed);
     }
     return result.data;
   }

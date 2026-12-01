@@ -208,9 +208,42 @@ describe('AccessControlStore policy', () => {
     });
   });
 
-  it('ignores a stored policy that no longer matches the schema', () => {
-    const { store } = setup(new MemoryStorage({ [STORAGE_KEYS.policy]: '{"tier":"root"}' }));
-    expect(store.policy().tier).toBe('floor_and_attendees');
+  describe('with an invalid saved policy', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['no longer matches the schema', '{"tier":"root"}'],
+      [
+        'adds a field the schema does not know',
+        JSON.stringify({
+          tier: 'full_supervised',
+          grantedAt: TEST_NOW,
+          expiresAt: null,
+          revoked: false,
+          extra: 1,
+        }),
+      ],
+      ['is not JSON', '{not json'],
+    ])('starts revoked when the saved policy %s, never with a fresh grant', (_label, saved) => {
+      const { store, storage } = setup(new MemoryStorage({ [STORAGE_KEYS.policy]: saved }));
+
+      expect(store.policy()).toEqual({
+        tier: 'observe_only',
+        grantedAt: TEST_NOW,
+        expiresAt: null,
+        revoked: true,
+      });
+      expect(store.canExecute('attendees_unlocked')).toBe(false);
+      expect(store.statusLabel()).toBe('Revoked');
+      // The locked policy is saved, so it stays locked after the next reload too.
+      expect(reload(storage).store.policy().revoked).toBe(true);
+    });
   });
 
   it('grant clears a revocation, restamps grantedAt and counts from now', () => {

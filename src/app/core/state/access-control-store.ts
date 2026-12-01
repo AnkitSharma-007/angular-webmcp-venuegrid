@@ -263,14 +263,28 @@ export class AccessControlStore {
 
   // Internals ----------------------------------------------------------------------------------
 
+  /**
+   * The saved policy. Only a first launch (nothing saved) gets the default grant: a saved policy
+   * that cannot be read or no longer matches the schema loads as locked, so it fails closed.
+   */
   private loadPolicy(): SessionPolicy {
     const now = this.clock.now();
-    return this.storage.read<SessionPolicy>(STORAGE_KEYS.policy, SessionPolicySchema, {
-      tier: 'floor_and_attendees',
-      grantedAt: now,
-      expiresAt: now + DEFAULT_POLICY_DURATION_MS,
-      revoked: false,
-    });
+    return this.storage.read<SessionPolicy>(
+      STORAGE_KEYS.policy,
+      SessionPolicySchema,
+      {
+        tier: 'floor_and_attendees',
+        grantedAt: now,
+        expiresAt: now + DEFAULT_POLICY_DURATION_MS,
+        revoked: false,
+      },
+      () => {
+        console.warn(
+          '[VenueGrid] The saved session policy is invalid, so agent access starts revoked.',
+        );
+        return lockedPolicy(now);
+      },
+    );
   }
 
   private setPolicy(policy: SessionPolicy): void {
