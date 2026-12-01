@@ -27,6 +27,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import * as z from 'zod';
 import { DIETARY_OPTIONS, fullName, type DietaryOption } from '../../../core/domain/attendee';
+import { round1 } from '../../../core/domain/format';
 import { AccessControlStore } from '../../../core/state/access-control-store';
 import { ActivityPulseStore } from '../../../core/state/activity-pulse-store';
 import { AttendeeStore } from '../../../core/state/attendee-store';
@@ -316,7 +317,7 @@ export class AttendeeForm {
         args: auditArgs(raw),
         outcome,
         summary,
-        durationMs: Math.round((performance.now() - started) * 10) / 10,
+        durationMs: round1(performance.now() - started),
         traceId: this.ids.next('trace'),
       });
     };

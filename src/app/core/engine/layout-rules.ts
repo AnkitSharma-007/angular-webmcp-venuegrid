@@ -1,4 +1,5 @@
 import { fullName, type Attendee, type PairingRule } from '../domain/attendee';
+import { plural } from '../domain/format';
 import type {
   FixtureNode,
   Point2D,
@@ -36,16 +37,14 @@ export function violationId(code: RuleViolationCode, entityIds: readonly string[
   return `${code}:${entityIds.join('+')}`;
 }
 
-const plural = (n: number, word: string): string => (n === 1 ? word : `${word}s`);
-
 /** One-line summary shared by `check_layout_rules` and the HUD tooltip. */
 export function summarizeIssues(violations: readonly RuleViolation[]): string {
   if (violations.length === 0) return 'Layout clear: 0 issues.';
   const errors = violations.filter((v) => v.severity === 'error').length;
   const warnings = violations.length - errors;
   return (
-    `${violations.length} ${plural(violations.length, 'issue')} ` +
-    `(${errors} ${plural(errors, 'error')}, ${warnings} ${plural(warnings, 'warning')}). ` +
+    `${plural(violations.length, 'issue')} ` +
+    `(${plural(errors, 'error')}, ${plural(warnings, 'warning')}). ` +
     'Apply each suggestedFix, then call check_layout_rules again.'
   );
 }
@@ -420,7 +419,7 @@ function overCapacity(input: LayoutInput): RuleViolation[] {
     } else if (list === '') {
       suggestedFix = 'No table has open seats; add a table with add_floor_table first.';
     } else {
-      suggestedFix = `Relocate ${excess} unpinned ${plural(excess, 'attendee')} to an open table (open seats: ${list}).`;
+      suggestedFix = `Relocate ${plural(excess, 'unpinned attendee')} to an open table (open seats: ${list}).`;
       const mover = [...unpinned].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))[0];
       const target = bestTargetTable(mover, input, [table.id]);
       if (target) quickFix = { kind: 'seat_attendee', attendeeId: mover.id, tableId: target.id };

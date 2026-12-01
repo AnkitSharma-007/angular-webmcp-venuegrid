@@ -1,4 +1,5 @@
 import { DIETARY_OPTIONS } from './attendee';
+import { isRecord, plural, round1, shortLabel } from './format';
 import { POLICY_TIERS, TIER_LABEL, TIER_RANK } from './access-policy';
 import {
   AttendeeSchema,
@@ -158,5 +159,30 @@ describe('persisted-state schemas', () => {
   it('rejects an unknown dietary option', () => {
     expect(DIETARY_OPTIONS).toContain('halal');
     expect(AttendeeSchema.safeParse({ ...attendee, dietaryOption: 'paleo' }).success).toBe(false);
+  });
+});
+
+describe('format helpers', () => {
+  it('shortLabel keeps the table code before the separator', () => {
+    expect(shortLabel({ label: 'T5 · Sponsors' })).toBe('T5');
+    expect(shortLabel({ label: 'T12' })).toBe('T12');
+  });
+
+  it('plural includes the count and adds an s unless the count is 1', () => {
+    expect(plural(1, 'guest')).toBe('1 guest');
+    expect(plural(0, 'guest')).toBe('0 guests');
+    expect(plural(3, 'unpinned table')).toBe('3 unpinned tables');
+  });
+
+  it('round1 rounds to one decimal place', () => {
+    expect(round1(12.34)).toBe(12.3);
+    expect(round1(12.35)).toBe(12.4);
+  });
+
+  it('isRecord accepts plain objects only', () => {
+    expect(isRecord({ a: 1 })).toBe(true);
+    expect(isRecord(null)).toBe(false);
+    expect(isRecord([])).toBe(false);
+    expect(isRecord('x')).toBe(false);
   });
 });

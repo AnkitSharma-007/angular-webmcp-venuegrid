@@ -6,6 +6,7 @@ import {
   type PairingRule,
   type PairingRuleType,
 } from '../domain/attendee';
+import { plural, shortLabel } from '../domain/format';
 import { MAX_TABLES, type QuickFix, type TableNode, type TableShape } from '../domain/venue';
 import type { SeatingAssignment } from '../engine/auto-seating';
 import { fmtM, round2 } from '../engine/geometry';
@@ -55,9 +56,6 @@ export type TablePatch = Partial<
 >;
 
 /** `T5 · Partner Showcase` → `T5`. */
-const shortLabel = (table: Pick<TableNode, 'label'>): string => table.label.split(' · ')[0];
-
-const plural = (n: number, word: string): string => `${n} ${n === 1 ? word : `${word}s`}`;
 
 const failure = (code: CommandErrorCode, message: string): CommandFailure => ({
   ok: false,

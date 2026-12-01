@@ -1,6 +1,7 @@
 import { inject, type WebMcpToolDescriptor } from '@angular/core';
 import type { z } from 'zod';
 import { fullName, type Attendee } from '../../core/domain/attendee';
+import { plural, shortLabel } from '../../core/domain/format';
 import { MAX_TABLES, type RuleViolation, type TableNode } from '../../core/domain/venue';
 import {
   planAutoSeating,
@@ -51,9 +52,6 @@ type ResetOutput = z.infer<typeof ResetVenueLayoutOutput>;
 const approvedRemovals = new WeakMap<ToolContext, string>();
 
 /** `T5 · Partner Showcase` → `T5`. */
-const shortLabel = (table: Pick<TableNode, 'label'>): string => table.label.split(' · ')[0];
-
-const plural = (n: number, word: string): string => `${n} ${n === 1 ? word : `${word}s`}`;
 
 function blocked(tableId: string, message: string): EditOutput {
   return { success: false, tableId, status: 'blocked', message };

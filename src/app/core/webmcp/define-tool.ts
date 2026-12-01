@@ -1,5 +1,6 @@
 import { isDevMode, type WebMcpClient, type WebMcpToolDescriptor } from '@angular/core';
-import { createGuardedToolExecutor, type GuardClient, type VgToolSpec } from './tool-guard';
+import { createGuardedToolExecutor, type VgToolSpec } from './tool-guard';
+import type { ToolClientLike } from './webmcp-runtime';
 import { GuardRejectionSchema, isStrictInputSchema, toToolJsonSchema } from './tool-schemas';
 
 /** Budgets from Chrome's WebMCP guidance (R1.5). Descriptions and names are checked at definition time. */
@@ -85,7 +86,7 @@ export function defineVgTool<I, O>(spec: VgToolSpec<I, O>): WebMcpToolDescriptor
     inputSchema,
     annotations: spec.annotations,
     execute: async (args: unknown, client: WebMcpClient) =>
-      toWireResult(await guarded(args, client as GuardClient)),
+      toWireResult(await guarded(args, client as ToolClientLike)),
   };
   return Object.assign(descriptor, { outputSchema });
 }

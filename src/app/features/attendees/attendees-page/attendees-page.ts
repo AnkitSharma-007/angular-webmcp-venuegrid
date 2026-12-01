@@ -29,6 +29,7 @@ import {
   type Attendee,
   type DietaryOption,
 } from '../../../core/domain/attendee';
+import { shortLabel } from '../../../core/domain/format';
 import { evaluatePairingRule, type PairingStatus } from '../../../core/engine/layout-rules';
 import { AttendeeStore } from '../../../core/state/attendee-store';
 import { CLOCK } from '../../../core/state/clock';
@@ -65,7 +66,6 @@ const STATUS_LABEL: Readonly<Record<PairingStatus, string>> = {
 };
 
 /** `T2 · Founders VIP` → `T2`. */
-const shortLabel = (label: string): string => label.split(' · ')[0];
 
 interface RosterRow {
   attendee: Attendee;
@@ -152,7 +152,7 @@ export class AttendeesPage {
       tableCode:
         attendee.tableId === null
           ? null
-          : shortLabel(tables.get(attendee.tableId)?.label ?? attendee.tableId),
+          : shortLabel(tables.get(attendee.tableId) ?? { label: attendee.tableId }),
       ruleCount: counts.get(attendee.id) ?? 0,
     }));
   });

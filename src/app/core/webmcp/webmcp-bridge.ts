@@ -1,4 +1,5 @@
 import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
+import { isRecord, round1 } from '../domain/format';
 import type { RegisteredToolMeta, ToolScopeKind } from '../domain/tool-registry';
 import { CLOCK } from '../state/clock';
 import { TOOL_CATALOG, VG_INVOCATION_SOURCE, type ToolCatalogEntry } from './tool-catalog';
@@ -43,11 +44,6 @@ const SCOPE_ORDER: readonly ToolScopeKind[] = [
   'SIGNAL_FORM',
   'UNKNOWN',
 ];
-
-const round1 = (value: number): number => Math.round(value * 10) / 10;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Schemas arrive as objects from the tap and as JSON text from a native `getTools()`. */
 function asSchema(value: unknown): Record<string, unknown> | null {

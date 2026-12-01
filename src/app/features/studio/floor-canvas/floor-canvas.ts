@@ -12,7 +12,8 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Attendee } from '../../../core/domain/attendee';
-import type { Point2D, RuleViolation, TableNode } from '../../../core/domain/venue';
+import { shortLabel } from '../../../core/domain/format';
+import type { Point2D, RuleViolation } from '../../../core/domain/venue';
 import { fmtM, legalCenterRange, round2 } from '../../../core/engine/geometry';
 import { ActivityPulseStore } from '../../../core/state/activity-pulse-store';
 import { AttendeeStore } from '../../../core/state/attendee-store';
@@ -205,7 +206,6 @@ interface ChairSet {
 }
 
 /** `T5 · Partner Showcase` → `T5`. */
-const tableCode = (table: Pick<TableNode, 'label'>): string => table.label.split(' · ')[0];
 
 /** Pinned guests first, then everyone else by id: the order in which seats fill (R6.8). */
 function seatingOrder(guests: readonly Attendee[]): Attendee[] {
@@ -296,7 +296,7 @@ export class FloorCanvas {
       const hw = table.widthMeters / 2;
       const hh = round ? hw : table.heightMeters / 2;
       const seated = occupancy.get(table.id)?.length ?? 0;
-      const code = tableCode(table);
+      const code = shortLabel(table);
       const shape = tableOutlineShape(table);
       return {
         id: table.id,
@@ -476,7 +476,7 @@ export class FloorCanvas {
       const y = Math.min(Math.max(at.y, EDGE_MARGIN_PX), container.height - EDGE_MARGIN_PX);
       indicators.push({
         tableId: id,
-        label: `Show ${tableCode(table)}, changed by an agent, off screen`,
+        label: `Show ${shortLabel(table)}, changed by an agent, off screen`,
         transform: `translate(${round2(x)} ${round2(y)})`,
         angle: round2(
           (Math.atan2(at.y - container.height / 2, at.x - container.width / 2) * 180) / Math.PI,

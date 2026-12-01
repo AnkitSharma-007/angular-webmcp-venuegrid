@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import { POLICY_TIERS } from '../domain/access-policy';
 import { DIETARY_OPTIONS } from '../domain/attendee';
+import { isRecord } from '../domain/format';
 import type { VgToolName } from '../domain/tool-registry';
 import { CAPACITY, TABLE_SIZE } from '../domain/venue';
 import { EPS } from '../engine/geometry';
@@ -372,16 +373,13 @@ export type GuardRejection = z.infer<typeof GuardRejectionSchema>;
 
 type JsonObject = Record<string, unknown>;
 
-const isJsonObject = (value: unknown): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /** Gives every object schema an explicit `required` list (an empty one when nothing is required). */
 function ensureRequired(node: unknown): void {
   if (Array.isArray(node)) {
     node.forEach(ensureRequired);
     return;
   }
-  if (!isJsonObject(node)) return;
+  if (!isRecord(node)) return;
   if (node['type'] === 'object' && !Array.isArray(node['required'])) node['required'] = [];
   Object.values(node).forEach(ensureRequired);
 }
@@ -440,13 +438,13 @@ function valueAt(input: unknown, path: readonly PathSegment[]): unknown {
 function schemaNodeAt(root: JsonObject, path: readonly PathSegment[]): JsonObject | undefined {
   let node: unknown = root;
   for (const segment of path) {
-    if (!isJsonObject(node)) return undefined;
+    if (!isRecord(node)) return undefined;
     node =
       typeof segment === 'number'
         ? node['items']
         : (node['properties'] as JsonObject | undefined)?.[String(segment)];
   }
-  return isJsonObject(node) ? node : undefined;
+  return isRecord(node) ? node : undefined;
 }
 
 function boundsAt(
@@ -510,9 +508,7 @@ export function formatZodIssues(
   toolName: string,
 ): FormattedIssues {
   const jsonSchema = toToolJsonSchema(schema, 'input');
-  const allowed = Object.keys(
-    isJsonObject(jsonSchema['properties']) ? jsonSchema['properties'] : {},
-  );
+  const allowed = Object.keys(isRecord(jsonSchema['properties']) ? jsonSchema['properties'] : {});
   const all = error.issues.flatMap((issue) => formatIssue(issue, input, jsonSchema, allowed));
   const count = all.length;
   return {

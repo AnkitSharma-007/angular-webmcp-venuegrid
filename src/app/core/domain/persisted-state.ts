@@ -1,5 +1,6 @@
 import * as z from 'zod';
 import { DIETARY_OPTIONS } from './attendee';
+import { isRecord } from './format';
 import { POLICY_TIERS } from './access-policy';
 import { CAPACITY, TABLE_SIZE } from './venue';
 
@@ -103,9 +104,6 @@ export const AttendeeStateSchema = z.strictObject({
 
 export type FloorPlanState = z.infer<typeof FloorPlanStateSchema>;
 export type AttendeeState = z.infer<typeof AttendeeStateSchema>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The entries of `list` that pass `item` on their own, or `null` when `list` is not an array. */
 function validItems<T>(list: unknown, item: z.ZodType<T>): T[] | null {

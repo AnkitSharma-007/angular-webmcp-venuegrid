@@ -13,6 +13,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { MatSlider, MatSliderThumb } from '@angular/material/slider';
 import { fullName, type Attendee } from '../../../core/domain/attendee';
+import { shortLabel } from '../../../core/domain/format';
 import { CAPACITY, type TableNode } from '../../../core/domain/venue';
 import { legalCenterRange, round2 } from '../../../core/engine/geometry';
 import { AttendeeStore } from '../../../core/state/attendee-store';
@@ -31,7 +32,6 @@ export function liveInspectorCount(): number {
 }
 
 /** `T5 · Partner Showcase` → `T5`. */
-const shortLabel = (table: Pick<TableNode, 'label'>): string => table.label.split(' · ')[0];
 
 /**
  * The side panel for the focused table (D21: the human twin of `edit_focused_table`). While it is on

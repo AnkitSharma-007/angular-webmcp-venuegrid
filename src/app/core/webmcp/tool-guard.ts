@@ -1,10 +1,12 @@
 import { Injector, inject, runInInjectionContext, type WebMcpToolDescriptor } from '@angular/core';
 import type { z } from 'zod';
+import { round1 } from '../domain/format';
 import { TIER_LABEL, type AuditOutcome, type PolicyTier } from '../domain/access-policy';
 import { AccessControlStore, type ApprovalRequestInput } from '../state/access-control-store';
 import { ActivityPulseStore } from '../state/activity-pulse-store';
 import { CLOCK, ID_FACTORY } from '../state/clock';
 import { VG_INVOCATION_SOURCE } from './tool-catalog';
+import type { ToolClientLike } from './webmcp-runtime';
 import {
   formatZodIssues,
   MAX_REJECTION_MESSAGE,
@@ -28,12 +30,6 @@ export interface ToolContext {
   /** Aborts when the caller gives up or the tool is unregistered (for example on route exit). */
   signal: AbortSignal | undefined;
   traceId: string;
-}
-
-/** What Angular hands `execute` as its second argument, plus the symbol keys the app adds. */
-export interface GuardClient {
-  signal?: AbortSignal;
-  [key: symbol]: unknown;
 }
 
 /** The text and items the organizer sees; the guard adds tool name, tier and trace id. */
@@ -71,7 +67,6 @@ export interface VgToolSpec<I = unknown, O = unknown> {
 
 export type GuardedResult<O> = O | GuardRejection;
 
-const round1 = (value: number): number => Math.round(value * 10) / 10;
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 
 function clockTime(epochMs: number): string {
@@ -189,7 +184,7 @@ function describeOutcome(toolName: string, out: unknown): string {
  */
 export function createGuardedToolExecutor<I, O>(
   spec: VgToolSpec<I, O>,
-): (rawArgs: unknown, client?: GuardClient) => Promise<GuardedResult<O>> {
+): (rawArgs: unknown, client?: ToolClientLike) => Promise<GuardedResult<O>> {
   return (rawArgs, client) => {
     // Synchronous prelude: the injection context is only alive until the first `await`.
     const injector = inject(Injector);

@@ -13,11 +13,11 @@ import {
   AUDIT_ARGS_MAX,
   auditArgs,
   createGuardedToolExecutor,
-  type GuardClient,
   type ToolContext,
   type VgToolSpec,
 } from './tool-guard';
 import { GuardRejectionSchema, type GuardRejection } from './tool-schemas';
+import type { ToolClientLike } from './webmcp-runtime';
 
 const MIN = 60_000;
 
@@ -74,7 +74,7 @@ function setup(spec: VgToolSpec<In, Out>) {
   TestBed.configureTestingModule({ providers: [provideVgTestingCore()] });
   const execute = createGuardedToolExecutor(spec);
   return {
-    call: (args: unknown, client?: GuardClient) =>
+    call: (args: unknown, client?: ToolClientLike) =>
       TestBed.runInInjectionContext(() => execute(args, client)),
     acl: TestBed.inject(AccessControlStore),
     clock: TestBed.inject(CLOCK) as FakeClock,
@@ -553,7 +553,7 @@ describe('ToolGuard source, actor and audit detail', () => {
       source: 'dev_simulator',
       [Symbol('venuegrid.v1.invocationSource')]: 'dev_simulator',
     };
-    await call({ x: 1, y: 2 }, forged as GuardClient);
+    await call({ x: 1, y: 2 }, forged as ToolClientLike);
     await call({ x: 1, y: 2 }, { [VG_INVOCATION_SOURCE]: 'admin' });
     expect(acl.audit().map((r) => r.source)).toEqual(['external_agent', 'external_agent']);
   });
