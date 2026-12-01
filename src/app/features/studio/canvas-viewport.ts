@@ -141,7 +141,7 @@ export function snapDragPosition(raw: Point2D, step: number, range: CenterRange)
 }
 
 /** Distance from a chair center to the table edge. */
-export const CHAIR_GAP_M = 0.28;
+const CHAIR_GAP_M = 0.28;
 
 /** A chair position relative to the table center, in meters. `index` is the seat slot. */
 export interface ChairPosition {

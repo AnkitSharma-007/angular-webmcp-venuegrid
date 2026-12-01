@@ -21,8 +21,6 @@ import { WEBMCP_RUNTIME, type ToolClientLike } from './webmcp-runtime';
 export type RegistrationError = TapError;
 
 export interface InvokeOptions {
-  /** Marks the call as coming from the Dev Simulator (D5). */
-  source: 'dev_simulator';
   signal?: AbortSignal;
 }
 
@@ -195,11 +193,7 @@ export class WebMcpBridge {
    * context that was only read through `toolchange` can run tools through `executeTool()`, which
    * cannot carry the symbol, so the guard then sees an external agent.
    */
-  async invoke(
-    name: string,
-    args: unknown,
-    options: InvokeOptions = { source: 'dev_simulator' },
-  ): Promise<InvokeOutcome> {
+  async invoke(name: string, args: unknown, options: InvokeOptions = {}): Promise<InvokeOutcome> {
     const startedAt = performance.now();
     const outcome = (result: unknown): InvokeOutcome => ({
       result,
@@ -219,7 +213,8 @@ export class WebMcpBridge {
 
     try {
       if (tap.mode === 'intercept' && typeof entry.tool.execute === 'function') {
-        const client: ToolClientLike = { [VG_INVOCATION_SOURCE]: options.source };
+        // Marks the call as coming from the Dev Simulator (D5).
+        const client: ToolClientLike = { [VG_INVOCATION_SOURCE]: 'dev_simulator' };
         if (options.signal) client.signal = options.signal;
         return outcome(await entry.tool.execute(args, client));
       }

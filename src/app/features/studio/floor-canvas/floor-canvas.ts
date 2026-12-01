@@ -49,7 +49,6 @@ import {
   type Box,
   type DimensionArt,
   type Outline,
-  type OutlineShape,
 } from './canvas-art';
 
 let nextCanvasUid = 0;
@@ -66,10 +65,8 @@ function canvasIds(): Record<'minor' | 'major' | 'hatch' | 'shadow' | 'clip', st
   };
 }
 
-interface TableView extends OutlineShape {
+interface TableView {
   id: string;
-  x: number;
-  y: number;
   transform: string;
   code: string;
   ratio: string;
@@ -300,12 +297,7 @@ export class FloorCanvas {
       const shape = tableOutlineShape(table);
       return {
         id: table.id,
-        x: table.x,
-        y: table.y,
         transform: `translate(${table.x} ${table.y})`,
-        round,
-        hw,
-        hh,
         code,
         ratio: `${seated}/${table.capacity}`,
         overCapacity: seated > table.capacity,

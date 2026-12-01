@@ -383,7 +383,6 @@ export class WebMcpInspector {
     this.running.set(true);
     try {
       const { result, latencyMs } = await this.bridge.invoke(toolName, parsed.value, {
-        source: 'dev_simulator',
         signal: controller.signal,
       });
       this.lastRun.set({

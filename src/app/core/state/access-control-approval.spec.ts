@@ -72,7 +72,6 @@ describe('AccessControlStore approval gate', () => {
     await flush();
     expect(outcome.decision).toEqual({
       approved: false,
-      cancelled: false,
       reason: 'declined',
       note: 'Keep T1 unchanged',
     });
@@ -100,7 +99,7 @@ describe('AccessControlStore approval gate', () => {
     const addListener = vi.spyOn(controller.signal, 'addEventListener');
 
     const decision = await store.requestApproval(request(), controller.signal);
-    expect(decision).toEqual({ approved: false, cancelled: true, reason: 'aborted' });
+    expect(decision).toEqual({ approved: false, reason: 'aborted' });
     expect(store.approvals()).toEqual([]);
     expect(addListener).not.toHaveBeenCalled();
   });
@@ -117,7 +116,7 @@ describe('AccessControlStore approval gate', () => {
 
     controller.abort();
     await flush();
-    expect(outcome.decision).toEqual({ approved: false, cancelled: true, reason: 'aborted' });
+    expect(outcome.decision).toEqual({ approved: false, reason: 'aborted' });
     expect(store.approvals()).toEqual([]);
     expect(removeListener).toHaveBeenCalledWith('abort', addListener.mock.calls[0][1]);
   });
@@ -154,7 +153,7 @@ describe('AccessControlStore approval gate', () => {
     await flush();
 
     expect(outcome.count).toBe(1);
-    expect(outcome.decision).toEqual({ approved: false, cancelled: true, reason: 'aborted' });
+    expect(outcome.decision).toEqual({ approved: false, reason: 'aborted' });
   });
 
   it('treats a second answer as a no-op', async () => {
@@ -208,8 +207,8 @@ describe('AccessControlStore approval gate', () => {
 
     store.revoke();
     await flush();
-    expect(a.decision).toEqual({ approved: false, cancelled: false, reason: 'policy_revoked' });
-    expect(b.decision).toEqual({ approved: false, cancelled: false, reason: 'policy_revoked' });
+    expect(a.decision).toEqual({ approved: false, reason: 'policy_revoked' });
+    expect(b.decision).toEqual({ approved: false, reason: 'policy_revoked' });
     expect(store.approvals()).toEqual([]);
   });
 
@@ -245,7 +244,6 @@ describe('AccessControlStore approval gate', () => {
     await flush();
     expect(outcome.decision).toEqual({
       approved: false,
-      cancelled: false,
       reason: 'policy_revoked',
     });
     expect(store.approvals()).toEqual([]);
@@ -255,7 +253,7 @@ describe('AccessControlStore approval gate', () => {
     const { store } = setup();
     store.revoke();
     const decision = await store.requestApproval(request({ minTier: 'floor_and_attendees' }));
-    expect(decision).toEqual({ approved: false, cancelled: false, reason: 'policy_revoked' });
+    expect(decision).toEqual({ approved: false, reason: 'policy_revoked' });
     expect(store.approvals()).toEqual([]);
   });
 
@@ -267,7 +265,7 @@ describe('AccessControlStore approval gate', () => {
 
     TestBed.resetTestingModule();
     await flush();
-    expect(outcome.decision).toEqual({ approved: false, cancelled: true, reason: 'aborted' });
+    expect(outcome.decision).toEqual({ approved: false, reason: 'aborted' });
     expect(removeListener).toHaveBeenCalled();
   });
 

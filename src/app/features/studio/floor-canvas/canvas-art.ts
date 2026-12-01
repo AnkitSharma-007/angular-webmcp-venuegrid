@@ -44,7 +44,7 @@ export interface FixtureArt {
 }
 
 /** The wall a fixture stands closest to. Ties go south, north, west, east. */
-export function nearestWall(
+function nearestWall(
   f: Pick<FixtureNode, 'x' | 'y' | 'widthMeters' | 'heightMeters'>,
   venue: Pick<VenueDimensions, 'widthMeters' | 'heightMeters'>,
 ): Wall {
@@ -248,7 +248,7 @@ export interface Outline {
 }
 
 /** Corner radius of a rectangular table body, in meters. */
-export const TABLE_CORNER = 0.12;
+const TABLE_CORNER = 0.12;
 
 /** The table outline grown by `offset` meters on every side (the corner radius grows with it). */
 export function outline(shape: OutlineShape, offset = 0): Outline {

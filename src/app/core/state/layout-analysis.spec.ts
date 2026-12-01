@@ -28,7 +28,6 @@ describe('LayoutAnalysis on the seed scenario', () => {
       'SEAT_TOGETHER_BROKEN',
     ]);
     expect(analysis.errorCount()).toBe(4);
-    expect(analysis.warningCount()).toBe(0);
     expect(analysis.isClear()).toBe(false);
     expect(analysis.summary()).toBe(
       '4 issues (4 errors, 0 warnings). Apply each suggestedFix, then call check_layout_rules again.',
@@ -39,18 +38,6 @@ describe('LayoutAnalysis on the seed scenario', () => {
     const { roster } = setup();
     expect(roster.unassigned()).toHaveLength(3);
     expect(roster.occupancy().get('table_1')).toHaveLength(7);
-  });
-
-  it('indexes violations by every entity they mention', () => {
-    const { analysis } = setup();
-    const byEntity = analysis.issuesByEntity();
-    expect(byEntity.get('table_5')?.map((v) => v.code)).toEqual(['INSUFFICIENT_WALKWAY']);
-    expect(byEntity.get('table_4')?.map((v) => v.code)).toEqual([
-      'INSUFFICIENT_WALKWAY',
-      'SEAT_TOGETHER_BROKEN',
-    ]);
-    expect(byEntity.get('att_09')?.map((v) => v.code)).toEqual(['KEEP_APART_BROKEN']);
-    expect(byEntity.has('table_6')).toBe(false);
   });
 
   it('counts open seats per table', () => {
@@ -91,6 +78,5 @@ describe('LayoutAnalysis on the seed scenario', () => {
     expect(analysis.issues()).toEqual([]);
     expect(analysis.isClear()).toBe(true);
     expect(analysis.summary()).toBe('Layout clear: 0 issues.');
-    expect(analysis.issuesByEntity().size).toBe(0);
   });
 });

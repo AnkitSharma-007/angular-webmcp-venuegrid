@@ -31,10 +31,9 @@ interface PendingApproval {
   onAbort: () => void;
 }
 
-const ABORTED: ApprovalDecision = { approved: false, cancelled: true, reason: 'aborted' };
+const ABORTED: ApprovalDecision = { approved: false, reason: 'aborted' };
 const POLICY_REVOKED: ApprovalDecision = {
   approved: false,
-  cancelled: false,
   reason: 'policy_revoked',
 };
 
@@ -225,7 +224,6 @@ export class AccessControlStore {
   decline(id: string, note = ''): void {
     this.settle(id, {
       approved: false,
-      cancelled: false,
       reason: 'declined',
       note: note.trim().slice(0, APPROVAL_NOTE_MAX),
     });

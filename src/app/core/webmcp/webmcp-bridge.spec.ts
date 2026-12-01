@@ -276,7 +276,7 @@ describe('WebMcpBridge.invoke', () => {
     const { result } = await bridge.invoke(
       'inspect_venue_state',
       { a: 1 },
-      { source: 'dev_simulator', signal: controller.signal },
+      { signal: controller.signal },
     );
 
     expect(result).toEqual({ echoed: true });

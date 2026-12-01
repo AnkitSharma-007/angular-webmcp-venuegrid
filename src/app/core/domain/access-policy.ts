@@ -67,9 +67,9 @@ export interface ApprovalRequest {
 
 export type ApprovalDecision =
   | { approved: true }
-  | { approved: false; cancelled: false; reason: 'declined'; note: string }
-  | { approved: false; cancelled: true; reason: 'aborted' }
-  | { approved: false; cancelled: false; reason: 'policy_revoked' };
+  | { approved: false; reason: 'declined'; note: string }
+  | { approved: false; reason: 'aborted' }
+  | { approved: false; reason: 'policy_revoked' };
 
 export type AuditOutcome =
   | 'SUCCESS'

@@ -26,12 +26,9 @@ export class ActivityLog {
   readonly entries = this.entriesState.asReadonly();
 
   append(entry: Omit<ActivityEntry, 'id' | 'at'>): ActivityEntry {
-    const created: ActivityEntry = { id: this.ids.next('act'), at: this.clock.now(), ...entry };
+    // The generated id and time come last, so nothing in `entry` can replace them.
+    const created: ActivityEntry = { ...entry, id: this.ids.next('act'), at: this.clock.now() };
     this.entriesState.update((all) => [created, ...all].slice(0, ACTIVITY_LOG_CAP));
     return created;
-  }
-
-  clear(): void {
-    this.entriesState.set([]);
   }
 }

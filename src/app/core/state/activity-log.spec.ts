@@ -36,10 +36,11 @@ describe('ActivityLog', () => {
     expect(log.entries().at(-1)?.label).toBe('E4');
   });
 
-  it('clears', () => {
+  it('never lets the entry replace the generated id or time', () => {
     const { log } = setup();
-    log.append({ actor: 'human', label: 'x', undoable: true });
-    log.clear();
-    expect(log.entries()).toEqual([]);
+    const forged = { actor: 'human', label: 'x', undoable: true, id: 'forged', at: 1 } as const;
+    const created = log.append(forged);
+    expect(created.id).not.toBe('forged');
+    expect(created.at).not.toBe(1);
   });
 });

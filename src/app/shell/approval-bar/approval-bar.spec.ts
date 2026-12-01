@@ -142,7 +142,6 @@ describe('ApprovalBar', () => {
       expect(decline).toHaveBeenCalledWith(id, 'Not before the keynote');
       await expect(decision).resolves.toEqual({
         approved: false,
-        cancelled: false,
         reason: 'declined',
         note: 'Not before the keynote',
       });
