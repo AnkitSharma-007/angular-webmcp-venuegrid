@@ -192,9 +192,3 @@
   color: var(--vg-emerald);
   font-size: 13px;
 }
-
-// Keep the chip's remove button at least 24 px square (WCAG 2.2 target size).
-mat-chip-row ::ng-deep .mat-mdc-chip-remove {
-  min-width: 24px;
-  min-height: 24px;
-}

@@ -60,6 +60,26 @@ body {
   pointer-events: auto;
 }
 
+// The attendee form's chip remove buttons stay at least 24 px square (WCAG 2.2 target size). The
+// button is inside Material's chip, which the form's own styles cannot reach without ::ng-deep.
+vg-attendee-form mat-chip-row .mat-mdc-chip-remove {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+// Hidden on screen, still read by screen readers (live regions and extra labels).
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .vg-display {
   font-family: var(--vg-font-display);
   font-weight: 600;
