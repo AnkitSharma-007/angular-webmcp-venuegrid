@@ -85,7 +85,7 @@ describe('AgentToast', () => {
       emitMove();
       expect(toast()).not.toBeNull();
 
-      vi.advanceTimersByTime(TOAST_VISIBLE_MS);
+      clock.advance(TOAST_VISIBLE_MS);
       TestBed.tick();
       expect(toast()).toBeNull();
       expect(text(liveRegion())).toBe('');

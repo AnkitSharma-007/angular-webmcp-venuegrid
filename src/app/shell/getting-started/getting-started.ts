@@ -104,12 +104,10 @@ export class GettingStarted {
     }
     this.stopFeedback?.();
     this.copied.set({ index, ok });
-    const stop = this.clock.every(PROMPT_COPY_FEEDBACK_MS, () => {
-      stop();
-      if (this.stopFeedback === stop) this.stopFeedback = null;
+    this.stopFeedback = this.clock.after(PROMPT_COPY_FEEDBACK_MS, () => {
+      this.stopFeedback = null;
       this.copied.set(null);
     });
-    this.stopFeedback = stop;
   }
 
   protected copyLabel(index: number): string {

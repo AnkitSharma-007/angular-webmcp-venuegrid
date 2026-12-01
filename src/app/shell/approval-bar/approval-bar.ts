@@ -65,11 +65,7 @@ export class ApprovalBar {
       untracked(() => this.armed.set(false));
       if (id === undefined) return;
 
-      const stop = this.clock.every(APPROVAL_GUARD_MS, () => {
-        stop();
-        this.armed.set(true);
-      });
-      onCleanup(stop);
+      onCleanup(this.clock.after(APPROVAL_GUARD_MS, () => this.armed.set(true)));
       afterNextRender(() => this.focusBarUnlessTyping(), { injector: this.injector });
     });
   }

@@ -718,16 +718,14 @@ export class FloorCanvas {
   private rejectPinned(tableId: string): void {
     this.stopShake?.();
     this.shakingTableId.set(tableId);
-    this.stopShake = this.clock.every(SHAKE_MS, () => {
-      this.stopShake?.();
+    this.stopShake = this.clock.after(SHAKE_MS, () => {
       this.stopShake = null;
       this.shakingTableId.set(null);
     });
 
     this.stopHint?.();
     this.hintTableId.set(tableId);
-    this.stopHint = this.clock.every(HINT_MS, () => {
-      this.stopHint?.();
+    this.stopHint = this.clock.after(HINT_MS, () => {
       this.stopHint = null;
       this.hintTableId.set(null);
     });

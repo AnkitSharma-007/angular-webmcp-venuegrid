@@ -32,7 +32,7 @@ export interface PulseRequest {
 export class ActivityPulseStore {
   private readonly clock = inject(CLOCK);
   private readonly ids = inject(ID_FACTORY);
-  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly timers = new Set<() => void>();
   private readonly pulsesState = signal<readonly CanvasActivityPulse[]>([]);
   private readonly toastState = signal<PulseToast | null>(null);
 
@@ -41,7 +41,7 @@ export class ActivityPulseStore {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
-      for (const timer of this.timers) clearTimeout(timer);
+      for (const cancel of this.timers) cancel();
       this.timers.clear();
     });
   }
@@ -83,10 +83,10 @@ export class ActivityPulseStore {
   }
 
   private after(ms: number, action: () => void): void {
-    const timer = setTimeout(() => {
-      this.timers.delete(timer);
+    const cancel = this.clock.after(ms, () => {
+      this.timers.delete(cancel);
       action();
-    }, ms);
-    this.timers.add(timer);
+    });
+    this.timers.add(cancel);
   }
 }

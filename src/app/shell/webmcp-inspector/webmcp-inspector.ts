@@ -400,12 +400,10 @@ export class WebMcpInspector {
   private showCopyResult(key: string, ok: boolean): void {
     this.stopFeedback?.();
     this.copyResult.set({ key, ok });
-    const stop = this.clock.every(COPY_FEEDBACK_MS, () => {
-      stop();
-      if (this.stopFeedback === stop) this.stopFeedback = null;
+    this.stopFeedback = this.clock.after(COPY_FEEDBACK_MS, () => {
+      this.stopFeedback = null;
       this.copyResult.set(null);
     });
-    this.stopFeedback = stop;
   }
 }
 

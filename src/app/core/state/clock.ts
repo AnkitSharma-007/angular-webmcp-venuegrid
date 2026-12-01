@@ -6,6 +6,8 @@ export interface Clock {
   now(): number;
   /** Calls `callback` every `ms` milliseconds; the returned function stops it. */
   every(ms: number, callback: () => void): () => void;
+  /** Calls `callback` once, `ms` milliseconds from now; the returned function cancels it. */
+  after(ms: number, callback: () => void): () => void;
 }
 
 export class SystemClock implements Clock {
@@ -16,6 +18,11 @@ export class SystemClock implements Clock {
   every(ms: number, callback: () => void): () => void {
     const handle = setInterval(callback, ms);
     return () => clearInterval(handle);
+  }
+
+  after(ms: number, callback: () => void): () => void {
+    const handle = setTimeout(callback, ms);
+    return () => clearTimeout(handle);
   }
 }
 

@@ -87,8 +87,7 @@ export class AgentToast {
       text: `Agent was blocked: ${tool.name} needs ${TIER_LABEL[tool.minTier]}.`,
     });
     this.stopDismissTimer?.();
-    const stop = this.clock.every(TOAST_VISIBLE_MS, () => this.dismissBlockedNotice());
-    this.stopDismissTimer = stop;
+    this.stopDismissTimer = this.clock.after(TOAST_VISIBLE_MS, () => this.dismissBlockedNotice());
   }
 
   private dismissBlockedNotice(): void {

@@ -132,11 +132,10 @@ export class FloorPlanStore {
     this.cancelHighlightTimer();
     this.highlightedIdsState.set([...ids]);
     if (ids.length === 0) return;
-    const stop = this.clock.every(HIGHLIGHT_MS, () => {
-      this.cancelHighlightTimer();
+    this.stopHighlightTimer = this.clock.after(HIGHLIGHT_MS, () => {
+      this.stopHighlightTimer = null;
       this.highlightedIdsState.set([]);
     });
-    this.stopHighlightTimer = stop;
   }
 
   setUi(patch: Partial<UiPrefs>): void {

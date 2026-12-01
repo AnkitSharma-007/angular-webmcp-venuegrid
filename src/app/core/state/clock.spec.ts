@@ -81,6 +81,39 @@ describe('FakeClock', () => {
   it('rejects a non-positive interval', () => {
     expect(() => new FakeClock().every(0, () => undefined)).toThrow();
   });
+
+  it('fires an after() callback once, at its due time', () => {
+    const clock = new FakeClock(10);
+    const seen: number[] = [];
+    clock.after(100, () => seen.push(clock.now()));
+    clock.advance(99);
+    expect(seen).toEqual([]);
+    clock.advance(500);
+    expect(seen).toEqual([110]);
+    expect(clock.activeTimerCount).toBe(0);
+  });
+
+  it('cancels an after() callback with the returned function', () => {
+    const clock = new FakeClock();
+    const fire = vi.fn();
+    const cancel = clock.after(50, fire);
+    cancel();
+    clock.advance(100);
+    expect(fire).not.toHaveBeenCalled();
+  });
+
+  it('runs after() and every() timers in time order', () => {
+    const clock = new FakeClock();
+    const order: string[] = [];
+    clock.every(100, () => order.push('tick'));
+    clock.after(150, () => order.push('once'));
+    clock.advance(200);
+    expect(order).toEqual(['tick', 'once', 'tick']);
+  });
+
+  it('rejects a negative delay', () => {
+    expect(() => new FakeClock().after(-1, () => undefined)).toThrow();
+  });
 });
 
 describe('SystemClock', () => {
@@ -101,6 +134,18 @@ describe('SystemClock', () => {
     stop();
     vi.advanceTimersByTime(3_000);
     expect(tick).toHaveBeenCalledTimes(3);
+  });
+
+  it('runs an after() callback once, unless it is cancelled first', () => {
+    vi.useFakeTimers();
+    const clock = new SystemClock();
+    const fire = vi.fn();
+    clock.after(1_000, fire);
+    const cancelled = vi.fn();
+    clock.after(1_000, cancelled)();
+    vi.advanceTimersByTime(5_000);
+    expect(fire).toHaveBeenCalledTimes(1);
+    expect(cancelled).not.toHaveBeenCalled();
   });
 
   it('is the default CLOCK', () => {

@@ -144,8 +144,7 @@ export class CanvasToolbar {
   private showHint(text: string): void {
     this.stopHintTimer?.();
     this.hint.set(text);
-    this.stopHintTimer = this.clock.every(DOCK_HINT_MS, () => {
-      this.stopHintTimer?.();
+    this.stopHintTimer = this.clock.after(DOCK_HINT_MS, () => {
       this.stopHintTimer = null;
       this.hint.set(null);
     });

@@ -229,8 +229,7 @@ export class AttendeesPage {
   protected updateSearch(value: string): void {
     this.searchText.set(value);
     this.stopDebounce?.();
-    this.stopDebounce = this.clock.every(SEARCH_DEBOUNCE_MS, () => {
-      this.stopDebounce?.();
+    this.stopDebounce = this.clock.after(SEARCH_DEBOUNCE_MS, () => {
       this.stopDebounce = null;
       this.appliedSearch.set(this.searchText());
     });

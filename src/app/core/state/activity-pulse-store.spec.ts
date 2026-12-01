@@ -1,9 +1,14 @@
 import { TestBed } from '@angular/core/testing';
+import { FakeClock } from '../../../testing/fake-clock';
 import { provideVgTestingCore, TEST_NOW } from '../../../testing/testing-providers';
 import { ActivityPulseStore } from './activity-pulse-store';
+import { CLOCK } from './clock';
+
+let clock: FakeClock;
 
 function setup() {
   TestBed.configureTestingModule({ providers: [provideVgTestingCore()] });
+  clock = TestBed.inject(CLOCK) as FakeClock;
   return TestBed.inject(ActivityPulseStore);
 }
 
@@ -15,14 +20,6 @@ const request = (tableIds: string[], extra: { delayMs?: number; summary?: string
 });
 
 describe('ActivityPulseStore', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   it('starts with no pulses and no toast', () => {
     const store = setup();
     expect(store.pulses()).toEqual([]);
@@ -40,42 +37,42 @@ describe('ActivityPulseStore', () => {
       expiresAt: TEST_NOW + 1_800,
     });
 
-    vi.advanceTimersByTime(1_799);
+    clock.advance(1_799);
     expect(store.pulses()).toHaveLength(1);
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     expect(store.pulses()).toEqual([]);
   });
 
   it('holds a delayed pulse back, then shows it for the full 1.8 s', () => {
     const store = setup();
     store.emit(request(['table_5'], { delayMs: 500 }));
-    vi.advanceTimersByTime(499);
+    clock.advance(499);
     expect(store.pulses()).toEqual([]);
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     expect(store.pulses()).toHaveLength(1);
     expect(store.pulses()[0]).toMatchObject({
       startedAt: TEST_NOW + 500,
       expiresAt: TEST_NOW + 2_300,
     });
-    vi.advanceTimersByTime(1_799);
+    clock.advance(1_799);
     expect(store.pulses()).toHaveLength(1);
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     expect(store.pulses()).toEqual([]);
   });
 
   it('tracks overlapping pulses on the same table independently', () => {
     const store = setup();
     store.emit(request(['table_5']));
-    vi.advanceTimersByTime(1_000);
+    clock.advance(1_000);
     store.emit(request(['table_5']));
     expect(store.pulses()).toHaveLength(2);
     expect(new Set(store.pulses().map((p) => p.id)).size).toBe(2);
 
-    vi.advanceTimersByTime(800);
+    clock.advance(800);
     expect(store.pulses()).toHaveLength(1);
-    vi.advanceTimersByTime(999);
+    clock.advance(999);
     expect(store.pulses()).toHaveLength(1);
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     expect(store.pulses()).toEqual([]);
   });
 
@@ -85,9 +82,9 @@ describe('ActivityPulseStore', () => {
     store.emit(request(['table_5'], { delayMs: 250 }));
     store.emit(request(['table_6'], { delayMs: 500 }));
     expect(store.pulses().map((p) => p.tableIds[0])).toEqual(['table_2']);
-    vi.advanceTimersByTime(250);
+    clock.advance(250);
     expect(store.pulses().map((p) => p.tableIds[0])).toEqual(['table_2', 'table_5']);
-    vi.advanceTimersByTime(250);
+    clock.advance(250);
     expect(store.pulses().map((p) => p.tableIds[0])).toEqual(['table_2', 'table_5', 'table_6']);
   });
 
@@ -99,21 +96,21 @@ describe('ActivityPulseStore', () => {
       summary: 'Agent · reposition_table → T5 (15.20m, 7.80m)',
       at: TEST_NOW,
     });
-    vi.advanceTimersByTime(3_999);
+    clock.advance(3_999);
     expect(store.latestToast()).not.toBeNull();
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     expect(store.latestToast()).toBeNull();
   });
 
   it('a newer toast replaces the old one and is not cut short by the old timer', () => {
     const store = setup();
     store.emit(request(['table_5'], { summary: 'first' }));
-    vi.advanceTimersByTime(3_000);
+    clock.advance(3_000);
     store.emit(request(['table_6'], { summary: 'second' }));
     expect(store.latestToast()?.summary).toBe('second');
-    vi.advanceTimersByTime(1_000);
+    clock.advance(1_000);
     expect(store.latestToast()?.summary).toBe('second');
-    vi.advanceTimersByTime(3_000);
+    clock.advance(3_000);
     expect(store.latestToast()).toBeNull();
   });
 
@@ -124,14 +121,14 @@ describe('ActivityPulseStore', () => {
     expect(store.latestToast()?.summary).toBe('inspect_venue_state');
   });
 
-  it('cancels every pending timer when destroyed', () => {
+  it('cancels every pending timer when destroyed, through the clock', () => {
     const store = setup();
     store.emit(request(['table_5'], { delayMs: 500 }));
     store.emit(request(['table_6']));
-    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    expect(clock.activeTimerCount).toBeGreaterThan(0);
     TestBed.resetTestingModule();
-    expect(vi.getTimerCount()).toBe(0);
-    vi.advanceTimersByTime(5_000);
+    expect(clock.activeTimerCount).toBe(0);
+    clock.advance(5_000);
     expect(store.pulses().map((p) => p.tableIds[0])).toEqual(['table_6']);
   });
 });

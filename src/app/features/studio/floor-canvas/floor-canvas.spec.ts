@@ -698,10 +698,12 @@ describe('FloorCanvas', () => {
   describe('violation overlays and agent halos', () => {
     let commands: StudioCommands;
     let pulses: ActivityPulseStore;
+    let clock: FakeClock;
 
     beforeEach(() => {
       commands = TestBed.inject(StudioCommands);
       pulses = TestBed.inject(ActivityPulseStore);
+      clock = TestBed.inject(CLOCK) as FakeClock;
     });
 
     afterEach(() => {
@@ -861,11 +863,11 @@ describe('FloorCanvas', () => {
         // 0.15 m outside T5's 1.0 m radius.
         expect(host.querySelector('.vg-agent-halo circle')?.getAttribute('r')).toBe('1.15');
 
-        vi.advanceTimersByTime(1_799);
+        clock.advance(1_799);
         TestBed.tick();
         expect(all('.vg-agent-halo')).toHaveLength(1);
 
-        vi.advanceTimersByTime(1);
+        clock.advance(1);
         TestBed.tick();
         expect(all('.vg-agent-halo')).toHaveLength(0);
         expect(host.querySelector('.vg-layer-agent')).toBeNull();
@@ -985,7 +987,7 @@ describe('FloorCanvas', () => {
         pulses.emit({ toolName: 'reposition_table', tableIds: ['table_5'] });
         TestBed.tick();
         expect(all('.vg-edge-indicator')).toHaveLength(1);
-        vi.advanceTimersByTime(1_800);
+        clock.advance(1_800);
         TestBed.tick();
         expect(all('.vg-edge-indicator')).toHaveLength(0);
       });
@@ -998,7 +1000,7 @@ describe('FloorCanvas', () => {
         pulses.emit({ toolName: 'propose_auto_seating', tableIds: ['table_2', 'table_6'] });
         commands.moveTable('table_5', 15.2, 7.8, 'agent');
         TestBed.tick();
-        vi.advanceTimersByTime(2_000);
+        clock.advance(2_000);
         TestBed.tick();
         expect(viewport.viewport()).toEqual(before);
       });

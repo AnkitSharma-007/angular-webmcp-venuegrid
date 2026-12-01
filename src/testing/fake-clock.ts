@@ -5,6 +5,8 @@ interface FakeTimer {
   nextAt: number;
   callback: () => void;
   active: boolean;
+  /** Fires once and then stops (`after`). */
+  once: boolean;
 }
 
 /** Deterministic `Clock`: time moves only through `advance`, which fires due timers in order. */
@@ -22,7 +24,21 @@ export class FakeClock implements Clock {
 
   every(ms: number, callback: () => void): () => void {
     if (!(ms > 0)) throw new Error('FakeClock.every needs a positive interval.');
-    const timer: FakeTimer = { interval: ms, nextAt: this.current + ms, callback, active: true };
+    return this.add({
+      interval: ms,
+      nextAt: this.current + ms,
+      callback,
+      active: true,
+      once: false,
+    });
+  }
+
+  after(ms: number, callback: () => void): () => void {
+    if (!(ms >= 0)) throw new Error('FakeClock.after needs a delay of 0 or more.');
+    return this.add({ interval: 0, nextAt: this.current + ms, callback, active: true, once: true });
+  }
+
+  private add(timer: FakeTimer): () => void {
     this.timers.push(timer);
     return () => {
       timer.active = false;
@@ -40,7 +56,8 @@ export class FakeClock implements Clock {
       }
       if (!due) break;
       this.current = due.nextAt;
-      due.nextAt += due.interval;
+      if (due.once) due.active = false;
+      else due.nextAt += due.interval;
       due.callback();
     }
     this.current = target;

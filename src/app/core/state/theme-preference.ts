@@ -54,8 +54,7 @@ export class ThemePreference {
   private startSwitching(): void {
     this.endSwitching();
     this.root.classList.add(THEME_SWITCHING_CLASS);
-    const stop = this.clock.every(THEME_SWITCH_MS, () => this.endSwitching());
-    this.stopSwitching = stop;
+    this.stopSwitching = this.clock.after(THEME_SWITCH_MS, () => this.endSwitching());
   }
 
   private endSwitching(): void {
