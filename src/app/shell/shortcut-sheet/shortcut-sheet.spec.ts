@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideVgTestingCore } from '../../../testing/testing-providers';
 import { IS_MAC, ShortcutRegistry } from './shortcut-registry';
-import { ShortcutSheet, openShortcutSheet } from './shortcut-sheet';
+import { openShortcutSheet } from './open-shortcut-sheet';
+import type { ShortcutSheet } from './shortcut-sheet';
 
 describe('ShortcutSheet', () => {
   let registry: ShortcutRegistry;
@@ -20,7 +21,7 @@ describe('ShortcutSheet', () => {
     (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
   async function open(): Promise<MatDialogRef<ShortcutSheet>> {
-    const ref = openShortcutSheet(dialog);
+    const ref = await openShortcutSheet(dialog);
     TestBed.tick();
     await ref.afterOpened().toPromise();
     TestBed.tick();
@@ -86,7 +87,7 @@ describe('ShortcutSheet', () => {
     setup();
     registry.register({ keys: 'I', label: 'Inspector', scope: 'global', run: vi.fn() });
     const first = await open();
-    expect(openShortcutSheet(dialog)).toBe(first);
+    expect(await openShortcutSheet(dialog)).toBe(first);
     expect(document.body.querySelectorAll('vg-shortcut-sheet')).toHaveLength(1);
 
     const closed = first.afterClosed().toPromise();

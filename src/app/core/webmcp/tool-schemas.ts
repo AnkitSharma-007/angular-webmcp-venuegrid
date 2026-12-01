@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { POLICY_TIERS } from '../domain/access-policy';
 import { DIETARY_OPTIONS } from '../domain/attendee';
 import type { VgToolName } from '../domain/tool-registry';

@@ -25,7 +25,7 @@ import {
 } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
-import { z } from 'zod';
+import * as z from 'zod';
 import { DIETARY_OPTIONS, fullName, type DietaryOption } from '../../../core/domain/attendee';
 import { AccessControlStore } from '../../../core/state/access-control-store';
 import { ActivityPulseStore } from '../../../core/state/activity-pulse-store';

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { VG_TOOL_NAMES, type VgToolName } from '../domain/tool-registry';
 import {
   buildMalformedPayload,

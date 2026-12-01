@@ -8,12 +8,8 @@ import { STORAGE_KEYS } from '../../core/state/app-storage';
 import { CLOCK } from '../../core/state/clock';
 import { WebMcpBridge } from '../../core/webmcp/webmcp-bridge';
 import type { WebMcpMode } from '../../core/webmcp/webmcp-runtime';
-import {
-  AGENT_STEP,
-  PROMPT_COPY_FEEDBACK_MS,
-  STARTER_PROMPTS,
-  openGettingStarted,
-} from './getting-started';
+import { AGENT_STEP, PROMPT_COPY_FEEDBACK_MS, STARTER_PROMPTS } from './getting-started';
+import { openGettingStarted } from './open-getting-started';
 import { OnboardingProgress } from './onboarding-progress';
 
 describe('GettingStarted', () => {
@@ -28,7 +24,7 @@ describe('GettingStarted', () => {
     TestBed.configureTestingModule({ providers: provideVgTestingCore({ storage }) });
     TestBed.overrideProvider(WebMcpBridge, { useValue: { runtimeMode } });
     dialog = TestBed.inject(MatDialog);
-    const ref = openGettingStarted(dialog);
+    const ref = await openGettingStarted(dialog);
     TestBed.tick();
     await ref.afterOpened().toPromise();
     TestBed.tick();
@@ -198,7 +194,7 @@ describe('GettingStarted', () => {
 
     it('opens only one guide at a time', async () => {
       await open();
-      expect(openGettingStarted(dialog)).toBe(dialog.openDialogs[0]);
+      expect(await openGettingStarted(dialog)).toBe(dialog.openDialogs[0]);
       expect(document.body.querySelectorAll('vg-getting-started')).toHaveLength(1);
     });
   });

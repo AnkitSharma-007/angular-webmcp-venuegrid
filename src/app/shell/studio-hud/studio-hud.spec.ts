@@ -315,6 +315,7 @@ describe('StudioHud', () => {
     }
 
     async function settleDialog(): Promise<void> {
+      await vi.dynamicImportSettled();
       TestBed.tick();
       await fixture.whenStable();
       TestBed.tick();

@@ -35,7 +35,9 @@ class StubApprovalBar {}
 class StubWebMcpInspector {}
 
 describe('App', () => {
-  function create(options: { onboarding?: 'dismissed' | 'fresh'; storage?: MemoryStorage } = {}) {
+  async function create(
+    options: { onboarding?: 'dismissed' | 'fresh'; storage?: MemoryStorage } = {},
+  ) {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), ...provideVgTestingCore(options)],
     });
@@ -43,11 +45,12 @@ describe('App', () => {
       remove: { imports: [StudioHud, ApprovalBar, WebMcpInspector] },
       add: { imports: [StubStudioHud, StubApprovalBar, StubWebMcpInspector] },
     });
+    await TestBed.compileComponents();
     return TestBed.createComponent(App);
   }
 
   it('renders the HUD, the approval bar and the router outlet inside the shell grid', async () => {
-    const fixture = create();
+    const fixture = await create();
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('vg-studio-hud')).not.toBeNull();
@@ -55,15 +58,24 @@ describe('App', () => {
     expect(host.querySelector('mat-sidenav-container router-outlet')).not.toBeNull();
   });
 
-  it('hosts the WebMCP Inspector in the end sidenav', async () => {
-    const fixture = create();
+  it('hosts the WebMCP Inspector in the end sidenav, loaded once it is first opened', async () => {
+    const fixture = await create();
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('vg-webmcp-inspector')).toBeNull();
+
+    (host.querySelector('vg-studio-hud button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(host.querySelector('mat-sidenav vg-webmcp-inspector')).not.toBeNull();
+
+    // Closing the drawer keeps the loaded inspector in place.
+    (host.querySelector('vg-studio-hud button') as HTMLButtonElement).click();
+    await fixture.whenStable();
     expect(host.querySelector('mat-sidenav vg-webmcp-inspector')).not.toBeNull();
   });
 
   it('opens the inspector sidenav when the HUD asks for it', async () => {
-    const fixture = create();
+    const fixture = await create();
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
     const sidenav = host.querySelector('mat-sidenav') as HTMLElement;
@@ -82,15 +94,16 @@ describe('App', () => {
     });
 
     it('opens once on empty storage', async () => {
-      const fixture = create({ onboarding: 'fresh' });
+      const fixture = await create({ onboarding: 'fresh' });
       await fixture.whenStable();
+      await vi.dynamicImportSettled();
       TestBed.tick();
       expect(openGuides()).toBe(1);
       expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(1);
     });
 
     it('stays closed once it was dismissed', async () => {
-      const fixture = create();
+      const fixture = await create();
       await fixture.whenStable();
       TestBed.tick();
       expect(openGuides()).toBe(0);
@@ -99,8 +112,9 @@ describe('App', () => {
 
     it('does not come back after "Start designing" with the box checked', async () => {
       const storage = new MemoryStorage();
-      const first = create({ storage });
+      const first = await create({ storage });
       await first.whenStable();
+      await vi.dynamicImportSettled();
       TestBed.tick();
       const closed = TestBed.inject(MatDialog).openDialogs[0].afterClosed().toPromise();
       document.body.querySelector<HTMLButtonElement>('.start')?.click();
@@ -110,7 +124,7 @@ describe('App', () => {
 
       // A reload: a new app on the same storage.
       TestBed.resetTestingModule();
-      const second = create({ storage });
+      const second = await create({ storage });
       await second.whenStable();
       TestBed.tick();
       expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
@@ -138,7 +152,7 @@ describe('App', () => {
     });
 
     it('registers "?", "I" and "Shift+T" with plain-language labels', async () => {
-      const fixture = create();
+      const fixture = await create();
       await fixture.whenStable();
       expect(
         TestBed.inject(ShortcutRegistry)
@@ -152,9 +166,10 @@ describe('App', () => {
     });
 
     it('opens the shortcut sheet on "?" and lists the shortcuts', async () => {
-      const fixture = create();
+      const fixture = await create();
       await fixture.whenStable();
       press('?', { shiftKey: true });
+      await vi.dynamicImportSettled();
       TestBed.tick();
       await fixture.whenStable();
 
@@ -162,12 +177,13 @@ describe('App', () => {
       expect(document.body.querySelectorAll('vg-shortcut-sheet .row')).toHaveLength(3);
 
       press('?', { shiftKey: true });
+      await vi.dynamicImportSettled();
       TestBed.tick();
       expect(document.body.querySelectorAll('vg-shortcut-sheet')).toHaveLength(1);
     });
 
     it('toggles the inspector on "I"', async () => {
-      const fixture = create();
+      const fixture = await create();
       await fixture.whenStable();
       const sidenav = (fixture.nativeElement as HTMLElement).querySelector('mat-sidenav');
       expect(sidenav?.classList.contains('mat-drawer-opened')).toBe(false);
@@ -182,7 +198,7 @@ describe('App', () => {
     });
 
     it('switches the theme on Shift+T only', async () => {
-      const fixture = create();
+      const fixture = await create();
       await fixture.whenStable();
       const theme = TestBed.inject(ThemePreference);
       expect(theme.theme()).toBe('light');
@@ -194,7 +210,7 @@ describe('App', () => {
     });
 
     it('ignores keys typed into a text field', async () => {
-      const fixture = create();
+      const fixture = await create();
       await fixture.whenStable();
       const input = document.createElement('input');
       document.body.appendChild(input);
@@ -202,6 +218,7 @@ describe('App', () => {
       press('?', { shiftKey: true }, input);
       press('i', {}, input);
       press('T', { shiftKey: true }, input);
+      await vi.dynamicImportSettled();
       TestBed.tick();
 
       expect(document.body.querySelectorAll('vg-shortcut-sheet')).toHaveLength(0);
@@ -211,7 +228,7 @@ describe('App', () => {
     });
 
     it('removes its shortcuts when the shell is destroyed', async () => {
-      const fixture = create();
+      const fixture = await create();
       await fixture.whenStable();
       const registry = TestBed.inject(ShortcutRegistry);
       expect(registry.entries()).toHaveLength(3);

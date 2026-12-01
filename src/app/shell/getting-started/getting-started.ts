@@ -7,7 +7,6 @@ import {
   signal,
 } from '@angular/core';
 import {
-  MatDialog,
   MatDialogActions,
   MatDialogContent,
   MatDialogRef,
@@ -20,8 +19,6 @@ import { OnboardingProgress } from './onboarding-progress';
 
 /** How long a copy button says "Copied". */
 export const PROMPT_COPY_FEEDBACK_MS = 1_600;
-
-export const GETTING_STARTED_DIALOG_ID = 'vg-getting-started';
 
 /** Starter prompts a person can paste into any connected agent. */
 export const STARTER_PROMPTS: readonly string[] = [
@@ -52,18 +49,6 @@ export const AGENT_STEP: Readonly<Record<WebMcpMode, AgentStep>> = {
       'WebMCP needs a secure context. Open the app on localhost or HTTPS to expose its tools.',
   },
 };
-
-/** Opens the guide, or returns the one that is already open. */
-export function openGettingStarted(dialog: MatDialog): MatDialogRef<GettingStarted> {
-  const open = dialog.getDialogById(GETTING_STARTED_DIALOG_ID);
-  if (open) return open as MatDialogRef<GettingStarted>;
-  return dialog.open(GettingStarted, {
-    id: GETTING_STARTED_DIALOG_ID,
-    width: '640px',
-    maxWidth: '92vw',
-    autoFocus: 'first-tabbable',
-  });
-}
 
 /**
  * The first-run guide. It says how to use the floor, how to bring an agent and who stays in charge,

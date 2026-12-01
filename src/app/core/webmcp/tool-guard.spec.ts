@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { z } from 'zod';
+import * as z from 'zod';
 import { FakeClock } from '../../../testing/fake-clock';
 import { provideVgTestingCore, TEST_NOW } from '../../../testing/testing-providers';
 import type { PolicyTier } from '../domain/access-policy';

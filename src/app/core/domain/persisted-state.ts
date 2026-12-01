@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { DIETARY_OPTIONS } from './attendee';
 import { POLICY_TIERS } from './access-policy';
 import { CAPACITY, TABLE_SIZE } from './venue';

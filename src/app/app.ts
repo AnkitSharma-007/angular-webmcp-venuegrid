@@ -15,10 +15,10 @@ import { RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { ThemePreference } from './core/state/theme-preference';
 import { ApprovalBar } from './shell/approval-bar/approval-bar';
-import { openGettingStarted } from './shell/getting-started/getting-started';
+import { openGettingStarted } from './shell/getting-started/open-getting-started';
 import { OnboardingProgress } from './shell/getting-started/onboarding-progress';
 import { ShortcutRegistry } from './shell/shortcut-sheet/shortcut-registry';
-import { openShortcutSheet } from './shell/shortcut-sheet/shortcut-sheet';
+import { openShortcutSheet } from './shell/shortcut-sheet/open-shortcut-sheet';
 import { StudioHud } from './shell/studio-hud/studio-hud';
 import { WebMcpInspector } from './shell/webmcp-inspector/webmcp-inspector';
 
@@ -64,7 +64,7 @@ export class App {
         keys: '?',
         label: 'Show keyboard shortcuts',
         scope: 'global',
-        run: () => openShortcutSheet(this.dialog),
+        run: () => void openShortcutSheet(this.dialog),
       }),
       this.shortcuts.register({
         keys: 'I',
@@ -83,7 +83,7 @@ export class App {
 
     // The guide opens once, after the first render, until it has been dismissed.
     afterNextRender(() => {
-      if (this.onboarding.shouldShow()) openGettingStarted(this.dialog);
+      if (this.onboarding.shouldShow()) void openGettingStarted(this.dialog);
     });
   }
 

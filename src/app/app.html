@@ -10,7 +10,9 @@
     [opened]="inspectorOpen()"
     (closedStart)="inspectorOpen.set(false)"
   >
-    <vg-webmcp-inspector />
+    @defer (when inspectorOpen()) {
+      <vg-webmcp-inspector />
+    }
   </mat-sidenav>
   <mat-sidenav-content>
     <router-outlet />

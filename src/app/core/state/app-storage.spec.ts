@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { z } from 'zod';
+import * as z from 'zod';
 import { MemoryStorage } from '../../../testing/memory-storage';
 import { provideVgTestingCore } from '../../../testing/testing-providers';
 import { AppStorage, KEY_VALUE_STORAGE, STORAGE_KEYS, type KeyValueStorage } from './app-storage';

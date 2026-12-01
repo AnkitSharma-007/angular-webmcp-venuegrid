@@ -11,6 +11,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { TIER_LABEL, TIER_RANK } from '../../core/domain/access-policy';
 import { AccessControlStore } from '../../core/state/access-control-store';
 import { DEFAULT_POLICY_DURATION_MS } from '../../core/state/seed-scenario';
@@ -22,9 +23,9 @@ import { TOOL_CATALOG } from '../../core/webmcp/tool-catalog';
 import { WebMcpBridge } from '../../core/webmcp/webmcp-bridge';
 import type { WebMcpMode } from '../../core/webmcp/webmcp-runtime';
 import { BrandMark } from '../brand-mark/brand-mark';
-import { openGettingStarted } from '../getting-started/getting-started';
-import { openShortcutSheet } from '../shortcut-sheet/shortcut-sheet';
-import { openResetConfirm } from './reset-confirm/reset-confirm';
+import { openGettingStarted } from '../getting-started/open-getting-started';
+import { openShortcutSheet } from '../shortcut-sheet/open-shortcut-sheet';
+import { openResetConfirm } from './reset-confirm/open-reset-confirm';
 
 /** One row in a Policy Popover list. */
 interface PolicyLine {
@@ -196,20 +197,18 @@ export class StudioHud {
   // Help ---------------------------------------------------------------------------------------
 
   protected showGettingStarted(): void {
-    openGettingStarted(this.dialog);
+    void openGettingStarted(this.dialog);
   }
 
   protected showShortcuts(): void {
-    openShortcutSheet(this.dialog);
+    void openShortcutSheet(this.dialog);
   }
 
   /** Asks first; only a confirmed reset replaces the floor plan (the policy and audit log stay). */
-  protected resetScenario(): void {
-    openResetConfirm(this.dialog)
-      .afterClosed()
-      .subscribe((confirmed) => {
-        if (confirmed === true) this.commands.restoreSeed('human');
-      });
+  protected async resetScenario(): Promise<void> {
+    const ref = await openResetConfirm(this.dialog);
+    const confirmed = await firstValueFrom(ref.afterClosed());
+    if (confirmed === true) this.commands.restoreSeed('human');
   }
 
   protected toggleInspector(): void {
