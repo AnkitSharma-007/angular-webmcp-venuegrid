@@ -1,1 +1,77 @@
-<h1>Access Controls</h1>
+<div class="page">
+  <header class="intro">
+    <h1 class="vg-display title">Access Controls</h1>
+    <p class="lede">
+      Decide what a connected agent may do in this session, and for how long. You stay in charge:
+      changes apply at once, and agents cannot change this page.
+    </p>
+  </header>
+
+  <section class="policy card" aria-labelledby="vg-policy-title">
+    <div class="status" [attr.data-status]="statusKind()" role="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span class="status-text">{{ statusText() }}</span>
+      <span class="status-time vg-mono">{{ acl.statusLabel() }}</span>
+    </div>
+
+    <h2 id="vg-policy-title" class="vg-eyebrow section-title">Session policy</h2>
+
+    <div class="tiers" role="radiogroup" aria-label="Session policy tier">
+      @for (card of cards; track card.tier; let index = $index) {
+        <div
+          #tierCard
+          class="tier"
+          role="radio"
+          [attr.data-tier]="card.tier"
+          [attr.aria-checked]="selectedTier() === card.tier"
+          [attr.tabindex]="selectedTier() === card.tier ? 0 : -1"
+          [class.selected]="selectedTier() === card.tier"
+          (click)="selectTier(card.tier)"
+          (keydown)="stepTier($event, index)"
+        >
+          <h3 class="tier-name vg-display">{{ card.label }}</h3>
+          <p class="tier-blurb">{{ card.blurb }}</p>
+          <ul class="caps" [attr.aria-label]="card.label + ' capabilities'">
+            @for (capability of card.capabilities; track capability.name) {
+              <li class="cap">
+                <span class="cap-name">{{ capability.name }}</span>
+                @if (capability.note; as note) {
+                  <span class="cap-note">{{ note }}</span>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </div>
+
+    <div class="duration">
+      <span class="vg-eyebrow" id="vg-duration-label">Duration</span>
+      <mat-chip-listbox
+        aria-labelledby="vg-duration-label"
+        [value]="selectedDuration()"
+        (change)="selectDuration($event)"
+      >
+        @for (option of durations; track option.id) {
+          <mat-chip-option [value]="option.id" [selected]="selectedDuration() === option.id">
+            {{ option.label }}
+          </mat-chip-option>
+        }
+      </mat-chip-listbox>
+    </div>
+
+    <div class="actions">
+      <button mat-flat-button type="button" class="activate" (click)="activatePolicy()">
+        {{ acl.isActive() ? 'Renew Policy' : 'Activate Policy' }}
+      </button>
+      <button
+        type="button"
+        class="revoke"
+        [disabled]="acl.policy().revoked"
+        (click)="revokeAccess()"
+      >
+        Revoke Agent Access
+      </button>
+    </div>
+  </section>
+</div>

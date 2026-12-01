@@ -1,0 +1,169 @@
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  background: var(--vg-canvas-bg);
+  color: var(--vg-ink);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-5);
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--vg-space-6) var(--vg-space-5);
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+}
+
+.lede {
+  max-width: 62ch;
+  margin: var(--vg-space-2) 0 0;
+  color: var(--vg-ink-muted);
+}
+
+.card {
+  padding: var(--vg-space-5);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-lg);
+  background: var(--vg-surface);
+}
+
+.section-title {
+  margin: 0 0 var(--vg-space-3);
+}
+
+// The live status line: emerald while a grant is active, vermilion once it is revoked or over.
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-2);
+  margin-bottom: var(--vg-space-4);
+  padding: var(--vg-space-2) var(--vg-space-3);
+  border-radius: var(--vg-radius-sm);
+  font-weight: 500;
+
+  &[data-status='active'] {
+    background: var(--vg-emerald-soft);
+    color: var(--vg-emerald);
+  }
+
+  &[data-status='revoked'],
+  &[data-status='expired'] {
+    background: var(--vg-vermilion-soft);
+    color: var(--vg-vermilion);
+  }
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--vg-radius-pill);
+  background: currentColor;
+}
+
+.status-time {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.tiers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--vg-space-3);
+}
+
+.tier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-2);
+  padding: var(--vg-space-4);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-md);
+  background: var(--vg-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--vg-dur-fast) var(--vg-ease-standard),
+    box-shadow var(--vg-dur-fast) var(--vg-ease-standard);
+
+  &:hover {
+    border-color: var(--vg-ink-muted);
+  }
+
+  // Human choice is cobalt; teal is reserved for agents.
+  &.selected {
+    border-color: var(--vg-cobalt);
+    box-shadow: 0 0 0 2px var(--vg-cobalt);
+  }
+}
+
+.tier-name {
+  margin: 0;
+  font-size: 15px;
+}
+
+.tier-blurb {
+  margin: 0;
+  color: var(--vg-ink-muted);
+  font-size: 13px;
+}
+
+.caps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vg-space-1);
+  margin: var(--vg-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cap {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.cap-note {
+  color: var(--vg-brass-ink);
+  font-size: 11px;
+}
+
+.duration {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-3);
+  margin-top: var(--vg-space-4);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-3);
+  margin-top: var(--vg-space-4);
+}
+
+.revoke {
+  padding: 0 var(--vg-space-4);
+  height: 40px;
+  border: 0;
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-vermilion);
+  color: var(--vg-surface);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.94);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
