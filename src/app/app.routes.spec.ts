@@ -47,12 +47,12 @@ describe('app routes', () => {
   );
 
   it.each([
-    ['studio', STUDIO_ROUTES],
-    ['attendees', ATTENDEES_ROUTES],
+    ['studio', STUDIO_ROUTES, 1],
+    ['attendees', ATTENDEES_ROUTES, 0],
   ])(
-    '%s is ready for route-scoped tools: { path: "", providers: [], loadComponent }',
-    (_view, featureRoutes) => {
-      expect(featureRoutes[0].providers).toEqual([]);
+    '%s provides its route-scoped tools as one provider set (%i)',
+    (_view, featureRoutes, providerCount) => {
+      expect(featureRoutes[0].providers).toHaveLength(providerCount);
     },
   );
 });
