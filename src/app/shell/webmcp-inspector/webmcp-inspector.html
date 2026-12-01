@@ -42,6 +42,23 @@
       id="vg-inspector-panel-tools"
       aria-labelledby="vg-inspector-tab-tools"
     >
+      @if (registrationErrors().length > 0) {
+        <section class="error-group" aria-label="Registration errors">
+          <h3 class="group-head">
+            <span class="error-pill">REFUSED</span>
+            <span class="group-hint">Registrations the browser refused, newest first</span>
+          </h3>
+          <ul class="tools">
+            @for (error of registrationErrors(); track $index) {
+              <li class="registration-error">
+                <span class="error-tool vg-mono">{{ error.toolName }}</span>
+                <span class="error-kind vg-mono">{{ error.kind }}</span>
+                <p class="description">{{ error.message }}</p>
+              </li>
+            }
+          </ul>
+        </section>
+      }
       @for (group of groups(); track group.scope) {
         <section class="group" [attr.aria-label]="group.label + ' tools'">
           <h3 class="group-head">

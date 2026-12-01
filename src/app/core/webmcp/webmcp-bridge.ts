@@ -253,7 +253,7 @@ export class WebMcpBridge {
     this.reported = [
       ...this.reported,
       { toolName: name, ...describeError(error), at: this.clock.now() },
-    ];
+    ].slice(-MAX_TAP_ERRORS);
     this.syncErrors();
   }
 

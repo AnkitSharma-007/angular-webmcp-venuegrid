@@ -49,6 +49,11 @@
   font-size: 11px;
 }
 
+.tool-badge.is-failed {
+  background: var(--vg-vermilion-soft);
+  color: var(--vg-vermilion);
+}
+
 .tool-dot {
   width: 6px;
   height: 6px;

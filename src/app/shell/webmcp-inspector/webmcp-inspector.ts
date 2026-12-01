@@ -242,6 +242,11 @@ export class WebMcpInspector {
     return groups;
   });
 
+  /** Tools the browser refused to register, newest first. */
+  protected readonly registrationErrors = computed(() =>
+    [...this.bridge.registrationErrors()].reverse(),
+  );
+
   protected readonly copyAnnouncement = computed(() => {
     const result = this.copyResult();
     if (!result) return '';

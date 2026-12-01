@@ -111,7 +111,8 @@
 }
 
 // Lifecycle pills: each scope has its own color family.
-.scope-pill {
+.scope-pill,
+.error-pill {
   padding: 2px var(--vg-space-2);
   border-radius: var(--vg-radius-pill);
   background: var(--vg-surface-muted);
@@ -153,7 +154,8 @@
   gap: var(--vg-space-2);
 }
 
-.tool {
+.tool,
+.registration-error {
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--vg-space-1);
@@ -189,7 +191,18 @@
   transform: rotate(90deg);
 }
 
-.tool-name {
+.error-pill {
+  background: var(--vg-vermilion-soft);
+  color: var(--vg-vermilion);
+}
+
+.error-kind {
+  color: var(--vg-vermilion);
+  font-size: 11px;
+}
+
+.tool-name,
+.error-tool {
   font-size: 13px;
   font-weight: 500;
   overflow-wrap: anywhere;

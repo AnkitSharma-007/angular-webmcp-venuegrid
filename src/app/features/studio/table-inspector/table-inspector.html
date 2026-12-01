@@ -13,10 +13,14 @@
       </button>
     </div>
     <h2 class="name vg-display">{{ table().label }}</h2>
-    <p class="tool-badge">
-      <span class="tool-dot" aria-hidden="true"></span>
-      Ephemeral WebMCP Tool Active: {{ toolName }}
-    </p>
+    @if (toolRegistered()) {
+      <p class="tool-badge">
+        <span class="tool-dot" aria-hidden="true"></span>
+        Ephemeral WebMCP Tool Active: {{ toolName }}
+      </p>
+    } @else {
+      <p class="tool-badge is-failed" role="status">WebMCP Tool Not Registered: {{ toolName }}</p>
+    }
   </header>
 
   <div class="scroll">

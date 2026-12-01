@@ -145,6 +145,9 @@ describe('TableInspector', () => {
       await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(1));
       expect(report.mock.calls[0][0]).toBe(tool);
       expect((report.mock.calls[0][1] as DOMException).name).toBe('InvalidStateError');
+      await settle();
+      expect(text(query('.tool-badge'))).toBe('WebMCP Tool Not Registered: edit_focused_table');
+      expect(query('.tool-badge').classList).toContain('is-failed');
     });
 
     it('refuses a second inspector in development builds and keeps the count right', async () => {

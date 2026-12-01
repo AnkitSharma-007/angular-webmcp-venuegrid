@@ -136,6 +136,28 @@ describe('WebMcpInspector', () => {
     expect(host.querySelector('.group')).toBeNull();
   });
 
+  it('lists refused registrations, newest first, above the tool groups', async () => {
+    await create();
+    expect(host.querySelector('.error-group')).toBeNull();
+
+    await context.registerTool(tool('seat_attendee'));
+    await context.registerTool(tool('seat_attendee')).catch(() => undefined);
+    TestBed.inject(WebMcpBridge).reportRegistrationError(
+      'edit_focused_table',
+      new DOMException('Registry closed', 'InvalidStateError'),
+    );
+    await settle();
+
+    const rows = Array.from(host.querySelectorAll('.registration-error'));
+    expect(rows.map((row) => text(row.querySelector('.error-tool')))).toEqual([
+      'edit_focused_table',
+      'seat_attendee',
+    ]);
+    expect(text(rows[0].querySelector('.error-kind'))).toBe('InvalidStateError');
+    expect(text(rows[0].querySelector('.description'))).toBe('Registry closed');
+    expect(names()).toEqual(['seat_attendee']);
+  });
+
   it('lists the three app tools under one APP group with their tag chips', async () => {
     await create();
     for (const name of APP_TOOL_NAMES) await context.registerTool(tool(name));

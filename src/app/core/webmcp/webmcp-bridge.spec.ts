@@ -5,7 +5,7 @@ import {
   type FakeToolClient,
 } from '../../../testing/fake-model-context';
 import { TEST_NOW, provideVgTestingCore } from '../../../testing/testing-providers';
-import { installRegistryTap } from './registry-tap';
+import { MAX_TAP_ERRORS, installRegistryTap } from './registry-tap';
 import { VG_INVOCATION_SOURCE } from './tool-catalog';
 import { WebMcpBridge } from './webmcp-bridge';
 import {
@@ -462,6 +462,19 @@ describe('WebMcpBridge registration errors', () => {
     bridge.reportRegistrationError('edit_focused_table', rejection);
 
     expect(bridge.registrationErrors()).toHaveLength(1);
+  });
+
+  it('keeps only the newest MAX_TAP_ERRORS reported errors', () => {
+    const { bridge } = setup();
+
+    for (let i = 0; i < MAX_TAP_ERRORS + 10; i++) {
+      bridge.reportRegistrationError('edit_focused_table', `failure ${i}`);
+    }
+
+    const errors = bridge.registrationErrors();
+    expect(errors).toHaveLength(MAX_TAP_ERRORS);
+    expect(errors[0].message).toBe('failure 10');
+    expect(errors.at(-1)?.message).toBe(`failure ${MAX_TAP_ERRORS + 9}`);
   });
 
   it('accepts a reported value that is not an Error', () => {

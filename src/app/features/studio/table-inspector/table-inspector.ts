@@ -7,6 +7,7 @@ import {
   inject,
   input,
   isDevMode,
+  signal,
 } from '@angular/core';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -55,6 +56,8 @@ export class TableInspector {
   private readonly undoNotice = inject(UndoNotice);
 
   protected readonly toolName = EDIT_FOCUSED_TABLE_SPEC.name;
+  /** False once the browser refused to register the tool; the badge then says so. */
+  protected readonly toolRegistered = signal(true);
   protected readonly capacityMin = CAPACITY.min;
   protected readonly capacityMax = CAPACITY.max;
 
@@ -80,10 +83,11 @@ export class TableInspector {
       liveInspectors -= 1;
     });
 
-    // The tool lives exactly as long as this component. A refused registration is shown in the
-    // Inspector instead of surfacing as an unhandled rejection.
+    // The tool lives exactly as long as this component. A refused registration is shown on the
+    // badge and in the WebMCP Inspector instead of surfacing as an unhandled rejection.
     const bridge = inject(WebMcpBridge);
     declareExperimentalWebMcpTool(defineVgTool(EDIT_FOCUSED_TABLE_SPEC)).catch((error: unknown) => {
+      this.toolRegistered.set(false);
       bridge.reportRegistrationError(EDIT_FOCUSED_TABLE_SPEC.name, error);
     });
   }
