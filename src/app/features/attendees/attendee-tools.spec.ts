@@ -18,7 +18,7 @@ import { ATTENDEE_TOOLS } from './attendee-tools';
 interface QueryResult {
   totalCount: number;
   returnedCount: number;
-  attendees: Array<{
+  attendees: {
     id: string;
     fullName: string;
     company: string;
@@ -26,7 +26,7 @@ interface QueryResult {
     dietaryOption: string;
     tableId: string | null;
     pinned: boolean;
-  }>;
+  }[];
 }
 
 describe('attendee route tools', () => {

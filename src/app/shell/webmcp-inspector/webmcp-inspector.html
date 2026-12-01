@@ -16,6 +16,7 @@
     </p>
   </header>
 
+  <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- keydown bubbles from the focusable tab buttons (roving tabindex); the tablist itself is not a tab stop -->
   <div class="tabs" role="tablist" aria-label="Inspector sections" (keydown)="moveTab($event)">
     @for (tab of tabs; track tab.id) {
       <button

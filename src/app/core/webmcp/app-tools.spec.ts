@@ -206,7 +206,7 @@ describe('inspect_venue_state', () => {
       issueCount: 4,
     });
     const { tables } = out as {
-      tables: Array<{ id: string; occupied: number; capacity: number; pinned: boolean }>;
+      tables: { id: string; occupied: number; capacity: number; pinned: boolean }[];
     };
     expect(tables).toHaveLength(6);
     expect(tables[0]).toMatchObject({ id: 'table_1', occupied: 7, capacity: 6, pinned: true });
@@ -272,7 +272,7 @@ describe('inspect_venue_state', () => {
     floorPlan.setTables([...seeded, ...[7, 8, 9, 10, 11, 12].map(extraTable)]);
 
     const out = (await call('inspect_venue_state', {})) as {
-      tables: Array<{ id: string }>;
+      tables: { id: string }[];
       omittedTableCount?: number;
     };
 
@@ -390,7 +390,7 @@ describe('check_layout_rules', () => {
     const out = (await call('check_layout_rules', {})) as {
       issueCount: number;
       summary: string;
-      issues: Array<{ code: string; entityIds: string[] }>;
+      issues: { code: string; entityIds: string[] }[];
     };
 
     expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);
@@ -430,7 +430,7 @@ describe('check_layout_rules', () => {
 
     const out = (await call('check_layout_rules', {})) as {
       issueCount: number;
-      issues: Array<{ severity: string; entityIds: string[] }>;
+      issues: { severity: string; entityIds: string[] }[];
     };
 
     expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);

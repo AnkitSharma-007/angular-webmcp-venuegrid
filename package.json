@@ -9,9 +9,10 @@
     "test": "ng test --no-watch",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "gate": "npm run format:check && npm run build && npm run test && npm run verify:apis && npm run verify:tokens",
+    "gate": "npm run format:check && npm run lint && npm run build && npm run test && npm run verify:apis && npm run verify:tokens",
     "verify:apis": "node scripts/verify-experimental-apis.mjs",
-    "verify:tokens": "node scripts/verify-tokens.mjs"
+    "verify:tokens": "node scripts/verify-tokens.mjs",
+    "lint": "ng lint"
   },
   "private": true,
   "packageManager": "npm@11.16.0",
@@ -33,10 +34,14 @@
     "@angular/build": "22.3.0",
     "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "22.3.0",
+    "@eslint/js": "^10.0.1",
     "@mcp-b/webmcp-types": "6.2.0",
+    "angular-eslint": "22.8.0",
+    "eslint": "^10.14.0",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
+    "typescript-eslint": "8.72.2",
     "vitest": "^5.0.0"
   }
 }

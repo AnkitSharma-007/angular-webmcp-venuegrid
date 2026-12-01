@@ -94,10 +94,10 @@ interface RingView {
 }
 
 interface ViolationArt {
-  dimensions: Array<DimensionArt & { key: string }>;
+  dimensions: (DimensionArt & { key: string })[];
   conflictRings: RingView[];
   errorOutlines: RingView[];
-  errorBoxes: Array<Box & { key: string }>;
+  errorBoxes: (Box & { key: string })[];
 }
 
 interface EdgeIndicator {

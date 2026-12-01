@@ -152,7 +152,7 @@ describe('WebMcpBridge registry mirror', () => {
     const [entry] = bridge.tools();
 
     expect(runtime.tap?.mode).toBe('toolchange');
-    const anyOf = (entry.outputSchema as { anyOf: Array<{ properties?: Record<string, unknown> }> })
+    const anyOf = (entry.outputSchema as { anyOf: { properties?: Record<string, unknown> }[] })
       .anyOf;
     expect(anyOf).toHaveLength(2);
     expect(Object.keys(anyOf[0].properties ?? {})).toContain('issueCount');

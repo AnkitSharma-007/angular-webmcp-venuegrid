@@ -10,7 +10,7 @@ export interface SeatingAssignment {
 
 export interface SeatingPlan {
   assignments: SeatingAssignment[];
-  unplaceable: Array<{ attendeeId: string; reason: string }>;
+  unplaceable: { attendeeId: string; reason: string }[];
 }
 
 export interface AutoSeatingOptions {

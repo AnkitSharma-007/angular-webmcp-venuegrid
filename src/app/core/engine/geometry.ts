@@ -235,7 +235,7 @@ export function suggestSeparation(
   const sx = vx >= 0 ? 1 : -1;
   const sy = vy >= 0 ? 1 : -1;
   const dominantIsX = Math.abs(vx) >= Math.abs(vy);
-  const candidates: Array<{ axis: 'x' | 'y'; sign: 1 | -1 }> = dominantIsX
+  const candidates: { axis: 'x' | 'y'; sign: 1 | -1 }[] = dominantIsX
     ? [
         { axis: 'x', sign: sx },
         { axis: 'y', sign: sy },

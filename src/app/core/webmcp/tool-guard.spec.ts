@@ -694,7 +694,7 @@ describe('defineVgTool', () => {
   });
 
   it('attaches outputSchema as anyOf[success, GuardRejection] (D3)', () => {
-    const tool = define() as unknown as { outputSchema: { anyOf: Array<Record<string, unknown>> } };
+    const tool = define() as unknown as { outputSchema: { anyOf: Record<string, unknown>[] } };
     expect(tool.outputSchema.anyOf).toHaveLength(2);
     expect(tool.outputSchema.anyOf[0]).toMatchObject({
       type: 'object',

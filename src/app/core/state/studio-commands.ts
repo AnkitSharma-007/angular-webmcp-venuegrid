@@ -139,7 +139,7 @@ export class StudioCommands {
     const next: TableNode = { ...table, ...patch };
     for (const key of ['x', 'y', 'widthMeters', 'heightMeters'] as const)
       next[key] = round2(next[key]);
-    const changedFields = (Object.keys(patch) as Array<keyof TablePatch>).filter(
+    const changedFields = (Object.keys(patch) as (keyof TablePatch)[]).filter(
       (key) => next[key] !== table[key],
     );
     if (changedFields.length === 0) return { ok: true, changed: false, table };

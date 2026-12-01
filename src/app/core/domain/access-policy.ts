@@ -36,7 +36,7 @@ export interface ApprovalRequest {
   traceId: string;
   minTier: PolicyTier;
   headline: string;
-  items: Array<{ label: string; detail?: string }>;
+  items: { label: string; detail?: string }[];
   consequence: string;
   createdAt: number;
 }

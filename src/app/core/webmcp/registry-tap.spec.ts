@@ -10,12 +10,12 @@ function tool(name: string, extra: Partial<FakeTool> = {}): FakeTool {
 
 /** A context whose registrations stay pending until the spec settles them (like the real polyfill). */
 class PendingContext extends EventTarget implements ModelContextLike {
-  readonly calls: Array<{
+  readonly calls: {
     tool: ToolLike;
     options: RegisterOptionsLike | undefined;
     resolve: () => void;
     reject: (error: unknown) => void;
-  }> = [];
+  }[] = [];
 
   registerTool(registered: ToolLike, options?: RegisterOptionsLike): Promise<void> {
     return new Promise<void>((resolve, reject) => {

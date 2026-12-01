@@ -92,18 +92,18 @@ state in memory for the session.
 npm run gate
 ```
 
-The gate runs, in order: the Prettier check, a production build (a zero-error build with no
+The gate runs, in order: the Prettier check, ESLint, a production build (a zero-error build with no
 budget warning), the unit tests, the experimental API verification and the design token checks.
 Run it before every commit.
 
-| Command                 | What it does                                                         |
-| ----------------------- | -------------------------------------------------------------------- |
-| `npm run gate`          | Format check, build, unit tests, API verification and token checks   |
-| `npm run format`        | Formats every file with Prettier (run after editing files)           |
-| `npm run format:check`  | Checks formatting without changing any file                          |
-| `npm test`              | Unit tests only (Angular unit-test builder, Vitest and jsdom)        |
-| `npm run verify:apis`   | Checks the experimental Angular and WebMCP APIs the app depends on   |
-| `npm run verify:tokens` | Checks the light and dark design tokens: parity, contrast and colors |
+| Command                 | What it does                                                             |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `npm run gate`          | Format check, lint, build, unit tests, API verification and token checks |
+| `npm run format`        | Formats every file with Prettier (run after editing files)               |
+| `npm run format:check`  | Checks formatting without changing any file                              |
+| `npm test`              | Unit tests only (Angular unit-test builder, Vitest and jsdom)            |
+| `npm run verify:apis`   | Checks the experimental Angular and WebMCP APIs the app depends on       |
+| `npm run verify:tokens` | Checks the light and dark design tokens: parity, contrast and colors     |
 
 There are no end-to-end or browser tests in this repository.
 

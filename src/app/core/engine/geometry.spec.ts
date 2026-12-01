@@ -120,7 +120,7 @@ describe('shapes', () => {
 });
 
 describe('signedGap', () => {
-  const cases: Array<[string, Shape, Shape, number]> = [
+  const cases: [string, Shape, Shape, number][] = [
     ['circle-circle separated', circle(0, 0, 1), circle(2.5, 0, 1), 0.5],
     ['circle-circle touching', circle(0, 0, 1), circle(2, 0, 1), 0],
     ['circle-circle overlapping', circle(0, 0, 1), circle(1.7, 0, 1), -0.3],
@@ -213,7 +213,7 @@ describe('nearestPoints', () => {
   });
 
   it('the segment length equals |gap| for separated pairs', () => {
-    const pairs: Array<[Shape, Shape]> = [
+    const pairs: [Shape, Shape][] = [
       [circle(0, 0, 1), circle(3, 4, 1)],
       [circle(4, 5, 1), rect(0, 0, 1, 1)],
       [rect(0, 0, 1, 1), rect(5, 6, 1, 1)],

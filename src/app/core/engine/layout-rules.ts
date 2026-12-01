@@ -141,14 +141,14 @@ function openUnpinnedTables(
   tables: readonly TableNode[],
   occupancy: Occupancy,
   excludeIds: readonly string[],
-): Array<{ table: TableNode; open: number }> {
+): { table: TableNode; open: number }[] {
   return tables
     .filter((t) => !t.pinned && !excludeIds.includes(t.id))
     .map((table) => ({ table, open: openSeats(table, occupancy) }))
     .filter((entry) => entry.open > 0);
 }
 
-const formatSeatList = (entries: ReadonlyArray<{ table: TableNode; open: number }>): string =>
+const formatSeatList = (entries: readonly { table: TableNode; open: number }[]): string =>
   entries.map((e) => `${e.table.id} [${e.open}]`).join(', ');
 
 /** Unpinned tables other than `excludeId` with open seats, e.g. `table_2 [2], table_3 [3]`. */
@@ -511,7 +511,7 @@ function seatTogetherBroken(
   };
 
   // Option 1 moves B to A's table; option 2 moves A to B's table.
-  const options: Array<{ text: string; fix: QuickFix }> = [];
+  const options: { text: string; fix: QuickFix }[] = [];
   if (!b.pinned && openAt(tableA) > 0) {
     options.push({
       text: `${b.id} to ${tableA} (${seatsPhrase(openAt(tableA))})`,

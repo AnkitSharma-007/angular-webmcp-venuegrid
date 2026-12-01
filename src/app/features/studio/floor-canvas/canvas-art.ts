@@ -179,8 +179,8 @@ export interface RulerArt {
   /** Tick marks along the top wall and the left wall. */
   topTicks: string;
   leftTicks: string;
-  topLabels: Array<{ x: number; text: string }>;
-  leftLabels: Array<{ y: number; text: string }>;
+  topLabels: { x: number; text: string }[];
+  leftLabels: { y: number; text: string }[];
 }
 
 const WALL_OFFSET = 0.14;
