@@ -97,9 +97,17 @@ function rejection(
 
 const MAX_AUDIT_DEPTH = 4;
 const MAX_AUDIT_ENTRIES = 30;
+/** Values visited per call, so copying a huge payload stays cheap. */
+const MAX_AUDIT_NODES = 200;
+/** Largest audit copy of a call's arguments, in characters of JSON. */
+export const AUDIT_ARGS_MAX = 2_000;
 
-/** A JSON-safe copy of what the caller sent: strings cut to 200 characters, nothing that cannot be saved. */
-function jsonSafe(value: unknown, depth: number): unknown {
+/**
+ * A JSON-safe copy of what the caller sent: strings cut to 200 characters, nothing that cannot be
+ * saved, and at most `MAX_AUDIT_NODES` values in all (`budget` counts them down).
+ */
+function jsonSafe(value: unknown, depth: number, budget: { nodes: number }): unknown {
+  budget.nodes -= 1;
   if (value === null) return null;
   switch (typeof value) {
     case 'string':
@@ -114,11 +122,17 @@ function jsonSafe(value: unknown, depth: number): unknown {
       if (depth >= MAX_AUDIT_DEPTH) return '[nested]';
       try {
         if (Array.isArray(value)) {
-          return value.slice(0, MAX_AUDIT_ENTRIES).map((item) => jsonSafe(item, depth + 1) ?? null);
+          const items: unknown[] = [];
+          for (const item of value.slice(0, MAX_AUDIT_ENTRIES)) {
+            if (budget.nodes <= 0) break;
+            items.push(jsonSafe(item, depth + 1, budget) ?? null);
+          }
+          return items;
         }
         const copy: Record<string, unknown> = {};
         for (const [key, item] of Object.entries(value).slice(0, MAX_AUDIT_ENTRIES)) {
-          const safe = jsonSafe(item, depth + 1);
+          if (budget.nodes <= 0) break;
+          const safe = jsonSafe(item, depth + 1, budget);
           if (safe !== undefined) copy[key.slice(0, AUDIT_STRING_MAX)] = safe;
         }
         return copy;
@@ -131,13 +145,26 @@ function jsonSafe(value: unknown, depth: number): unknown {
   }
 }
 
-/** A JSON-safe, size-limited copy of the call's arguments, as stored on an audit line. */
+/**
+ * A JSON-safe, size-limited copy of the call's arguments, as stored on an audit line. Its JSON is
+ * never longer than `AUDIT_ARGS_MAX`; a larger copy is kept as `{ truncated: true, preview }`.
+ */
 export function auditArgs(rawArgs: unknown): Record<string, unknown> {
   if (rawArgs === undefined || rawArgs === null) return {};
-  const safe = jsonSafe(rawArgs, 0);
-  if (typeof safe === 'object' && safe !== null && !Array.isArray(safe))
-    return safe as Record<string, unknown>;
-  return { value: safe };
+  const safe = jsonSafe(rawArgs, 0, { nodes: MAX_AUDIT_NODES });
+  const args =
+    typeof safe === 'object' && safe !== null && !Array.isArray(safe)
+      ? (safe as Record<string, unknown>)
+      : { value: safe };
+  const text = JSON.stringify(args);
+  if (text.length <= AUDIT_ARGS_MAX) return args;
+  // Escaping can make the preview longer once it is saved, so cut until the saved form fits.
+  let preview = text.slice(0, AUDIT_ARGS_MAX);
+  for (;;) {
+    const over = JSON.stringify({ truncated: true, preview }).length - AUDIT_ARGS_MAX;
+    if (over <= 0) return { truncated: true, preview };
+    preview = preview.slice(0, preview.length - over);
+  }
 }
 
 function describeOutcome(toolName: string, out: unknown): string {

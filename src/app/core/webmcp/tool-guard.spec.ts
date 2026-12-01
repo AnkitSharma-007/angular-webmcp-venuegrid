@@ -10,6 +10,8 @@ import { CLOCK } from '../state/clock';
 import { defineVgTool, toWireResult } from './define-tool';
 import { VG_INVOCATION_SOURCE } from './tool-catalog';
 import {
+  AUDIT_ARGS_MAX,
+  auditArgs,
   createGuardedToolExecutor,
   type GuardClient,
   type ToolContext,
@@ -582,6 +584,38 @@ describe('ToolGuard source, actor and audit detail', () => {
     ]);
     expect(JSON.parse(JSON.stringify(stored))).toEqual(stored);
     expect(JSON.stringify(stored)).not.toContain('gone');
+  });
+
+  it(`caps the stored args of a 30×30×30 payload at ${AUDIT_ARGS_MAX} characters`, async () => {
+    const level = (make: () => unknown): Record<string, unknown> =>
+      Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`k${i}`, make()]));
+    const payload = level(() => level(() => level(() => 'q'.repeat(200))));
+    const { spec } = makeSpec();
+    const { call, acl } = setup(spec);
+
+    await call(payload);
+
+    const { args, outcome } = acl.audit()[0];
+    expect(outcome).toBe('VALIDATION_ERROR');
+    expect(args).toMatchObject({ truncated: true, preview: expect.any(String) });
+    expect(JSON.stringify(args).length).toBeLessThanOrEqual(AUDIT_ARGS_MAX);
+  });
+
+  it('keeps the cap when the preview is full of characters that JSON escapes', () => {
+    const quotes = Object.fromEntries(
+      Array.from({ length: 30 }, (_, i) => [`k${i}`, '"\\'.repeat(100)]),
+    );
+    const args = auditArgs(quotes);
+    expect(args['truncated']).toBe(true);
+    expect(JSON.stringify(args).length).toBeLessThanOrEqual(AUDIT_ARGS_MAX);
+  });
+
+  it('keeps small args exactly as they were sent', () => {
+    expect(auditArgs({ x: 1, label: 'T5', tags: ['a', 'b'] })).toEqual({
+      x: 1,
+      label: 'T5',
+      tags: ['a', 'b'],
+    });
   });
 
   it('stores non-object payloads under "value" and a missing payload as {}', async () => {

@@ -6,6 +6,7 @@ import type { AuditOutcome } from '../domain/access-policy';
 import {
   AccessControlStore,
   AUDIT_CAP,
+  AUDIT_LOG_MAX_CHARS,
   formatCountdown,
   type NewAuditRecord,
 } from './access-control-store';
@@ -21,6 +22,26 @@ function setup(storage = new MemoryStorage(), now = TEST_NOW) {
     clock: TestBed.inject(CLOCK) as FakeClock,
     storage,
   };
+}
+
+/** `MemoryStorage` with a quota in characters of keys and values; a write past it throws, as in a browser. */
+class QuotaStorage extends MemoryStorage {
+  limit = Number.POSITIVE_INFINITY;
+
+  used(): number {
+    let total = 0;
+    for (const [key, value] of this.items) total += key.length + value.length;
+    return total;
+  }
+
+  override setItem(key: string, value: string): void {
+    const previous = this.items.get(key);
+    const freed = previous === undefined ? 0 : key.length + previous.length;
+    if (this.used() - freed + key.length + value.length > this.limit) {
+      throw new DOMException('quota', 'QuotaExceededError');
+    }
+    super.setItem(key, value);
+  }
 }
 
 /** Simulates a page reload at `now`: a fresh injector and clock over the same storage. */
@@ -127,6 +148,64 @@ describe('AccessControlStore policy', () => {
     const { store } = reload(first.storage, TEST_NOW + 1_000);
     expect(store.canExecute('full_supervised')).toBe(false);
     expect(store.canExecute('observe_only')).toBe(true);
+  });
+
+  describe('when storage is full', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('gives back audit space so a policy change is still saved', () => {
+      const storage = new QuotaStorage();
+      const first = setup(storage);
+      first.store.grant('full_supervised', 60 * MIN);
+      for (let i = 0; i < 10; i++)
+        first.store.recordAudit(audit('SUCCESS', { summary: `call ${i}` }));
+      storage.limit = storage.used();
+
+      // "attendees_unlocked" is longer than "full_supervised", so this save needs more room.
+      first.store.grant('attendees_unlocked', 30 * MIN);
+
+      const { store } = reload(storage);
+      expect(store.policy()).toMatchObject({ tier: 'attendees_unlocked', revoked: false });
+      expect(store.audit()).toHaveLength(5);
+      expect(store.audit()[0].summary).toBe('call 9');
+    });
+
+    it('saves a revoked policy when nothing can be freed, so a reload never restores the wider grant', () => {
+      const storage = new QuotaStorage();
+      const first = setup(storage);
+      first.store.grant('full_supervised', 60 * MIN);
+      storage.limit = storage.used();
+
+      first.store.grant('attendees_unlocked', 30 * MIN);
+      expect(first.store.policy().tier).toBe('attendees_unlocked');
+
+      const { store } = reload(storage);
+      expect(store.policy()).toMatchObject({ tier: 'observe_only', revoked: true });
+      expect(store.canExecute('attendees_unlocked')).toBe(false);
+      expect(store.statusLabel()).toBe('Revoked');
+    });
+
+    it('keeps a revoke across a reload after an agent floods the audit log', () => {
+      const storage = new QuotaStorage();
+      const first = setup(storage);
+      first.store.grant('full_supervised', 60 * MIN);
+      for (let i = 0; i < 40; i++) {
+        first.store.recordAudit(audit('VALIDATION_ERROR', { args: { blob: 'x'.repeat(1_900) } }));
+      }
+      storage.limit = storage.used();
+
+      first.store.revoke();
+
+      const { store } = reload(storage);
+      expect(store.policy().revoked).toBe(true);
+      expect(store.canExecute('full_supervised')).toBe(false);
+    });
   });
 
   it('ignores a stored policy that no longer matches the schema', () => {
@@ -236,6 +315,24 @@ describe('AccessControlStore audit log', () => {
     expect(store.audit()).toHaveLength(AUDIT_CAP);
     expect(store.audit()[0].summary).toBe(`call ${AUDIT_CAP + 4}`);
     expect(store.audit()[AUDIT_CAP - 1].summary).toBe('call 5');
+  });
+
+  it(`keeps the log within ${AUDIT_LOG_MAX_CHARS} characters, dropping the oldest lines`, () => {
+    const first = setup();
+    for (let i = 0; i < AUDIT_CAP; i++) {
+      first.store.recordAudit(
+        audit('SUCCESS', { summary: `call ${i}`, args: { blob: 'x'.repeat(1_900) } }),
+      );
+    }
+
+    const kept = first.store.audit();
+    expect(kept.length).toBeLessThan(AUDIT_CAP);
+    expect(kept[0].summary).toBe(`call ${AUDIT_CAP - 1}`);
+    const saved = first.storage.snapshot()[STORAGE_KEYS.audit];
+    expect(saved.length).toBeLessThanOrEqual(AUDIT_LOG_MAX_CHARS);
+
+    const { store } = reload(first.storage);
+    expect(store.audit()).toEqual(kept);
   });
 
   it('persists the log and reloads it', () => {

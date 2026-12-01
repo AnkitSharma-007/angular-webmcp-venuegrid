@@ -39,8 +39,9 @@ export class InMemoryStorage implements KeyValueStorage {
 }
 
 /**
- * `localStorage` that never throws. A failing write (quota, private mode) lands in an in-memory
- * shadow so the session keeps working, and reads see the shadow first.
+ * `localStorage` with an in-memory shadow. A failing write (quota, private mode) lands in the shadow
+ * so the session keeps working, and reads see the shadow first. The write still throws, so
+ * `AppStorage.write` can report that the value will not survive a reload.
  */
 class SafeLocalStorage implements KeyValueStorage {
   private readonly shadow = new InMemoryStorage();
@@ -61,8 +62,9 @@ class SafeLocalStorage implements KeyValueStorage {
     try {
       this.backing.setItem(key, value);
       this.shadow.removeItem(key);
-    } catch {
+    } catch (error) {
       this.shadow.setItem(key, value);
+      throw error;
     }
   }
 
@@ -129,7 +131,8 @@ export class AppStorage {
     return result.data;
   }
 
-  write(key: StorageKey, value: unknown): void {
+  /** Saves `value` as JSON. Returns `false` when it could not be saved and will not survive a reload. */
+  write(key: StorageKey, value: unknown): boolean {
     const serialized = JSON.stringify(value);
     try {
       if (serialized === undefined) {
@@ -137,8 +140,10 @@ export class AppStorage {
       } else {
         this.storage.setItem(key, serialized);
       }
+      return true;
     } catch {
       console.warn(`[VenueGrid] Could not save "${key}"; changes stay in memory for this session.`);
+      return false;
     }
   }
 

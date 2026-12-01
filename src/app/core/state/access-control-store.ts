@@ -13,6 +13,8 @@ import { CLOCK, ID_FACTORY } from './clock';
 import { DEFAULT_POLICY_DURATION_MS } from './seed-scenario';
 
 export const AUDIT_CAP = 200;
+/** Largest audit log kept, in characters of JSON. The oldest lines go first. */
+export const AUDIT_LOG_MAX_CHARS = 200_000;
 export const POLICY_TICK_MS = 1_000;
 export const APPROVAL_NOTE_MAX = 200;
 
@@ -48,6 +50,25 @@ export interface SecurityTelemetry {
   declined: number;
 }
 
+/**
+ * The narrowest policy there is: revoked, `observe_only`, no expiry. Its JSON is as short as a
+ * policy gets, so it fits wherever a policy was saved before.
+ */
+export function lockedPolicy(now: number): SessionPolicy {
+  return { tier: 'observe_only', grantedAt: now, expiresAt: null, revoked: true };
+}
+
+/** The newest lines (`records` is newest first) whose JSON stays within `AUDIT_LOG_MAX_CHARS`. */
+function fitAuditLog(records: readonly ToolAuditRecord[]): readonly ToolAuditRecord[] {
+  let size = 2;
+  for (let i = 0; i < records.length && i < AUDIT_CAP; i++) {
+    size += JSON.stringify(records[i]).length + 1;
+    // The newest line is always kept; its size is already bounded by the guard.
+    if (size > AUDIT_LOG_MAX_CHARS && i > 0) return records.slice(0, i);
+  }
+  return records.length > AUDIT_CAP ? records.slice(0, AUDIT_CAP) : records;
+}
+
 /** `mm:ss`, or `h:mm:ss` from one hour up. */
 export function formatCountdown(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -61,9 +82,11 @@ export function formatCountdown(totalSeconds: number): string {
 /**
  * The organizer's session policy (what an agent may do, and for how long) plus the tool audit log.
  *
- * Policy is persisted the moment it changes, including the first-launch default, so a reload can
- * never hand out a fresh grant. `canExecute` reads the clock directly: the 1-second `now` signal is
- * only for what the screen shows, so expiry is exact to the millisecond (D14).
+ * Policy is persisted the moment it changes, including the first-launch default, so a reload does
+ * not hand out a fresh grant. When storage is full, the save fails closed: what a reload finds is
+ * never wider than the policy in force (see `persistPolicy`). `canExecute` reads the clock directly:
+ * the 1-second `now` signal is only for what the screen shows, so expiry is exact to the
+ * millisecond (D14).
  */
 @Service()
 export class AccessControlStore {
@@ -74,7 +97,7 @@ export class AccessControlStore {
   private readonly policyState = signal<SessionPolicy>(this.loadPolicy());
   private readonly nowState = signal(this.clock.now());
   private readonly auditState = signal<readonly ToolAuditRecord[]>(
-    this.storage.read(STORAGE_KEYS.audit, AuditLogSchema, []).slice(0, AUDIT_CAP),
+    fitAuditLog(this.storage.read(STORAGE_KEYS.audit, AuditLogSchema, [])),
   );
   private readonly approvalsState = signal<readonly ApprovalRequest[]>([]);
   private readonly pendingApprovals = new Map<string, PendingApproval>();
@@ -129,7 +152,7 @@ export class AccessControlStore {
 
   constructor() {
     // Persist the starting policy too, so the first-launch default is granted exactly once.
-    this.storage.write(STORAGE_KEYS.policy, this.policyState());
+    this.persistPolicy(this.policyState());
     this.syncTicker();
     inject(DestroyRef).onDestroy(() => {
       this.stopTick();
@@ -222,7 +245,7 @@ export class AccessControlStore {
       ...record,
       id,
     };
-    this.setAudit([entry, ...this.auditState()].slice(0, AUDIT_CAP));
+    this.setAudit([entry, ...this.auditState()]);
     return id;
   }
 
@@ -252,9 +275,24 @@ export class AccessControlStore {
 
   private setPolicy(policy: SessionPolicy): void {
     this.policyState.set(policy);
-    this.storage.write(STORAGE_KEYS.policy, policy);
+    this.persistPolicy(policy);
     this.syncTicker();
     this.settleBlockedApprovals();
+  }
+
+  /**
+   * Saves the policy, failing closed. When storage is full, the older half of the audit log is given
+   * back and the save is tried once more. If it still fails, the locked policy is saved instead, so a
+   * reload can never restore a grant that has since been narrowed or revoked.
+   */
+  private persistPolicy(policy: SessionPolicy): void {
+    if (this.storage.write(STORAGE_KEYS.policy, policy)) return;
+    const audit = this.auditState();
+    if (audit.length > 0) this.setAudit(audit.slice(0, Math.floor(audit.length / 2)));
+    if (this.storage.write(STORAGE_KEYS.policy, policy)) return;
+    if (this.storage.write(STORAGE_KEYS.policy, lockedPolicy(this.clock.now()))) {
+      console.warn('[VenueGrid] Storage is full; agent access will start revoked after a reload.');
+    }
   }
 
   /** Settles a request exactly once: leaves the queue, stops listening for abort, then resolves. */
@@ -275,8 +313,9 @@ export class AccessControlStore {
   }
 
   private setAudit(records: readonly ToolAuditRecord[]): void {
-    this.auditState.set(records);
-    this.storage.write(STORAGE_KEYS.audit, records);
+    const kept = fitAuditLog(records);
+    this.auditState.set(kept);
+    this.storage.write(STORAGE_KEYS.audit, kept);
   }
 
   /** The 1-second ticker runs only while there is an expiry to count down to. */

@@ -91,7 +91,7 @@ describe('AppStorage', () => {
     });
     const appStorage = TestBed.inject(AppStorage);
     expect(appStorage.read(STORAGE_KEYS.theme, ThemeSchema, 'light')).toBe('light');
-    expect(() => appStorage.write(STORAGE_KEYS.theme, 'dark')).not.toThrow();
+    expect(appStorage.write(STORAGE_KEYS.theme, 'dark')).toBe(false);
     expect(() => appStorage.remove(STORAGE_KEYS.theme)).not.toThrow();
     expect(warn).toHaveBeenCalledTimes(1);
   });
@@ -150,9 +150,9 @@ describe('AppStorage', () => {
       vi.spyOn(window, 'localStorage', 'get').mockReturnValue(backing as Storage);
       const appStorage = TestBed.inject(AppStorage);
 
-      appStorage.write(STORAGE_KEYS.theme, 'light');
+      expect(appStorage.write(STORAGE_KEYS.theme, 'light')).toBe(true);
       full = true;
-      appStorage.write(STORAGE_KEYS.theme, 'dark');
+      expect(appStorage.write(STORAGE_KEYS.theme, 'dark')).toBe(false);
       expect(appStorage.read(STORAGE_KEYS.theme, ThemeSchema, 'light')).toBe('dark');
       expect(backing.getItem(STORAGE_KEYS.theme)).toBe('"light"');
 
