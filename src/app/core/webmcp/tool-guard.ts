@@ -4,7 +4,7 @@ import { round1 } from '../domain/format';
 import { TIER_LABEL, type AuditOutcome, type PolicyTier } from '../domain/access-policy';
 import { AccessControlStore, type ApprovalRequestInput } from '../state/access-control-store';
 import { ActivityPulseStore } from '../state/activity-pulse-store';
-import { CLOCK, ID_FACTORY } from '../state/clock';
+import { ID_FACTORY } from '../state/clock';
 import { VG_INVOCATION_SOURCE } from './tool-catalog';
 import type { ToolClientLike } from './webmcp-runtime';
 import {
@@ -190,7 +190,6 @@ export function createGuardedToolExecutor<I, O>(
     const injector = inject(Injector);
     const acl = inject(AccessControlStore);
     const pulses = inject(ActivityPulseStore);
-    const clock = inject(CLOCK);
     const ids = inject(ID_FACTORY);
     const startedAt = performance.now();
     const traceId = ids.next('trace');
@@ -226,8 +225,7 @@ export function createGuardedToolExecutor<I, O>(
 
     const policyBlocked = (): GuardRejection => {
       const policy = acl.policy();
-      const effective = acl.effectiveTierNow();
-      const expired = policy.expiresAt !== null && clock.now() >= policy.expiresAt;
+      const { tier: effective, expired } = acl.snapshotNow();
       const note = policy.revoked
         ? ' (revoked)'
         : expired

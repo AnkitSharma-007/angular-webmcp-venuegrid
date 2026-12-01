@@ -96,6 +96,25 @@ describe('AccessControlStore policy', () => {
     expect(store.effectiveTierNow()).toBe('observe_only');
   });
 
+  it('snapshotNow reads the whole status from the clock in one go', () => {
+    const { store, clock } = setup();
+    store.grant('full_supervised', 1_200);
+    clock.advance(1_000);
+    expect(store.snapshotNow()).toEqual({
+      tier: 'full_supervised',
+      isActive: true,
+      expired: false,
+      remainingSeconds: 1,
+    });
+    clock.advance(200);
+    expect(store.snapshotNow()).toEqual({
+      tier: 'observe_only',
+      isActive: false,
+      expired: true,
+      remainingSeconds: 0,
+    });
+  });
+
   it('judges expiry from the clock, not from the once-a-second signal', () => {
     const { store, clock } = setup();
     // 500 ms short of the next tick: the signal still shows time left, the clock says it is over.

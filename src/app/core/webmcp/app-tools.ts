@@ -4,7 +4,6 @@ import type { z } from 'zod';
 import type { RuleViolation } from '../domain/venue';
 import { AccessControlStore } from '../state/access-control-store';
 import { AttendeeStore } from '../state/attendee-store';
-import { CLOCK } from '../state/clock';
 import { FloorPlanStore } from '../state/floor-plan-store';
 import { LayoutAnalysis } from '../state/layout-analysis';
 import { defineVgTool } from './define-tool';
@@ -33,12 +32,6 @@ type LayoutReport = z.infer<typeof CheckLayoutRulesOutput>;
 function currentViewOf(router: Router): StudioView | 'unknown' {
   const [segment] = router.url.split(/[?#]/)[0].split('/').filter(Boolean);
   return STUDIO_VIEWS.find((view) => view === segment) ?? 'unknown';
-}
-
-/** Whole seconds left on an active grant (rounded up), `null` when it never expires, `0` once it has ended. */
-function secondsLeft(isActive: boolean, expiresAt: number | null, now: number): number | null {
-  if (!isActive) return 0;
-  return expiresAt === null ? null : Math.max(0, Math.ceil((expiresAt - now) / 1000));
 }
 
 /** Too many tables for the budget: keep the first ones and say how many were left out. */
@@ -100,23 +93,19 @@ const INSPECT_VENUE_STATE: VgToolSpec<z.infer<typeof InspectVenueStateInput>, Ve
     const analysis = inject(LayoutAnalysis);
     const acl = inject(AccessControlStore);
     const router = inject(Router);
-    const clock = inject(CLOCK);
 
-    // The grant is read against the clock, not the ticking display signal, so a call made right
-    // after expiry already sees the ended grant (D14). One reading keeps the fields consistent.
-    const policy = acl.policy();
-    const now = clock.now();
-    const isActive = !policy.revoked && !(policy.expiresAt !== null && now >= policy.expiresAt);
+    // One reading against the clock (D14) keeps the policy fields consistent.
+    const { tier, isActive, remainingSeconds } = acl.snapshotNow();
     const venue = floorPlan.venue();
     const occupancy = roster.occupancy();
 
     return {
       currentView: currentViewOf(router),
       policy: {
-        // An ended grant leaves only read access, whatever tier it once had.
-        tier: isActive ? policy.tier : 'observe_only',
+        tier,
         isActive,
-        remainingSeconds: secondsLeft(isActive, policy.expiresAt, now),
+        // `null` when the grant never expires, `0` once it has ended.
+        remainingSeconds: isActive ? remainingSeconds : 0,
       },
       venue: {
         widthMeters: venue.widthMeters,

@@ -1,6 +1,6 @@
 import { DIETARY_OPTIONS } from './attendee';
 import { isRecord, plural, round1, shortLabel } from './format';
-import { POLICY_TIERS, TIER_LABEL, TIER_RANK } from './access-policy';
+import { POLICY_TIERS, policyStatus, TIER_LABEL, TIER_RANK } from './access-policy';
 import {
   AttendeeSchema,
   AuditRecordSchema,
@@ -184,5 +184,41 @@ describe('format helpers', () => {
     expect(isRecord(null)).toBe(false);
     expect(isRecord([])).toBe(false);
     expect(isRecord('x')).toBe(false);
+  });
+});
+
+describe('policyStatus', () => {
+  const policy = {
+    tier: 'full_supervised' as const,
+    grantedAt: 0,
+    expiresAt: 10_000,
+    revoked: false,
+  };
+
+  it('is active with the granted tier before expiresAt', () => {
+    expect(policyStatus(policy, 8_500)).toEqual({
+      tier: 'full_supervised',
+      isActive: true,
+      expired: false,
+      remainingSeconds: 2,
+    });
+  });
+
+  it('drops to observe_only at expiresAt', () => {
+    expect(policyStatus(policy, 10_000)).toEqual({
+      tier: 'observe_only',
+      isActive: false,
+      expired: true,
+      remainingSeconds: 0,
+    });
+  });
+
+  it('drops to observe_only when revoked, and reports no countdown without an expiry', () => {
+    expect(policyStatus({ ...policy, expiresAt: null, revoked: true }, 0)).toEqual({
+      tier: 'observe_only',
+      isActive: false,
+      expired: false,
+      remainingSeconds: null,
+    });
   });
 });

@@ -30,6 +30,30 @@ export interface SessionPolicy {
   revoked: boolean;
 }
 
+/** What a policy allows at one moment. */
+export interface PolicyStatus {
+  /** The tier in force: `observe_only` once the grant is revoked or expired. */
+  tier: PolicyTier;
+  /** True while the grant is neither revoked nor expired. */
+  isActive: boolean;
+  expired: boolean;
+  /** Whole seconds left (rounded up, never negative), or `null` when the grant has no expiry. */
+  remainingSeconds: number | null;
+}
+
+/** Reads `policy` at `now` (epoch ms). The one place expiry is decided. */
+export function policyStatus(policy: SessionPolicy, now: number): PolicyStatus {
+  const { expiresAt } = policy;
+  const expired = expiresAt !== null && now >= expiresAt;
+  const isActive = !policy.revoked && !expired;
+  return {
+    tier: isActive ? policy.tier : 'observe_only',
+    isActive,
+    expired,
+    remainingSeconds: expiresAt === null ? null : Math.max(0, Math.ceil((expiresAt - now) / 1000)),
+  };
+}
+
 export interface ApprovalRequest {
   id: string;
   toolName: string;

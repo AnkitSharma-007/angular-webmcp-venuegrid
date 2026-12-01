@@ -1,8 +1,10 @@
 import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
 import {
   TIER_RANK,
+  policyStatus,
   type ApprovalDecision,
   type ApprovalRequest,
+  type PolicyStatus,
   type PolicyTier,
   type SessionPolicy,
   type ToolAuditRecord,
@@ -111,32 +113,23 @@ export class AccessControlStore {
   readonly approvals = this.approvalsState.asReadonly();
   readonly currentApproval = computed(() => this.approvalsState()[0] ?? null);
 
-  private readonly expired = computed(() => {
-    const { expiresAt } = this.policyState();
-    return expiresAt !== null && this.nowState() >= expiresAt;
-  });
+  /** The policy read against the ticking `now` signal. Display only; tools use `snapshotNow()`. */
+  private readonly status = computed(() => policyStatus(this.policyState(), this.nowState()));
 
-  readonly effectiveTier = computed<PolicyTier>(() => {
-    const policy = this.policyState();
-    return policy.revoked || this.expired() ? 'observe_only' : policy.tier;
-  });
+  readonly effectiveTier = computed<PolicyTier>(() => this.status().tier);
 
   /** True while the grant is neither revoked nor expired. */
-  readonly isActive = computed(() => !this.policyState().revoked && !this.expired());
+  readonly isActive = computed(() => this.status().isActive);
 
   /** Whole seconds left (rounded up, never negative), or `null` when the grant has no expiry. */
-  readonly remainingSeconds = computed<number | null>(() => {
-    const { expiresAt } = this.policyState();
-    if (expiresAt === null) return null;
-    return Math.max(0, Math.ceil((expiresAt - this.nowState()) / 1000));
-  });
+  readonly remainingSeconds = computed<number | null>(() => this.status().remainingSeconds);
 
   /** `Revoked`, `No expiry`, `Expired`, or the countdown (`14:59`, `1:00:00`). */
   readonly statusLabel = computed(() => {
     if (this.policyState().revoked) return 'Revoked';
     const remaining = this.remainingSeconds();
     if (remaining === null) return 'No expiry';
-    return this.expired() ? 'Expired' : formatCountdown(remaining);
+    return this.status().expired ? 'Expired' : formatCountdown(remaining);
   });
 
   readonly telemetry = computed<SecurityTelemetry>(() => {
@@ -181,12 +174,17 @@ export class AccessControlStore {
     this.setPolicy({ ...this.policyState(), revoked: true });
   }
 
+  /**
+   * The policy read against the clock rather than the ticking signal, so a call made right after
+   * expiry already sees the ended grant (D14).
+   */
+  snapshotNow(): PolicyStatus {
+    return policyStatus(this.policyState(), this.clock.now());
+  }
+
   /** The tier in force right now, read from the clock rather than the ticking signal. */
   effectiveTierNow(): PolicyTier {
-    const policy = this.policyState();
-    if (policy.revoked) return 'observe_only';
-    if (policy.expiresAt !== null && this.clock.now() >= policy.expiresAt) return 'observe_only';
-    return policy.tier;
+    return this.snapshotNow().tier;
   }
 
   /** Whether the policy in force right now allows a tool that needs `minTier`. */
