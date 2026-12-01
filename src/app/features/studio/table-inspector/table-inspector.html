@@ -129,6 +129,7 @@
 
     <div class="switches">
       <mat-slide-toggle
+        hideIcon
         class="switch switch-vip"
         [checked]="table().isVipZone"
         [disabled]="locked()"
@@ -137,6 +138,7 @@
         VIP zone
       </mat-slide-toggle>
       <mat-slide-toggle
+        hideIcon
         class="switch switch-pin"
         [checked]="table().pinned"
         (change)="setPinned($event.checked)"

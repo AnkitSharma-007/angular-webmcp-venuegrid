@@ -586,13 +586,19 @@ function vipOutsideZone(input: LayoutInput): RuleViolation[] {
 // Placement ----------------------------------------------------------------------------
 
 const PLACEMENT_STEP = 0.5;
+/**
+ * How far chairs reach past a table's edge (the gap plus the seat), so a new table is first tried
+ * where its chairs still sit inside the room. Chairs are not part of the rules; this is for looks.
+ */
+const PLACEMENT_CHAIR_MARGIN = 0.45;
 const PROBE_ID = '__placement_probe__';
 
 /**
  * The first spot where a new table of this shape and size adds no violation, or `null` when the room
  * has none. Candidates are table centers on a 0.5 m grid, scanned row by row (north to south, then
- * west to east) from the smallest legal center. The probe is empty, so only the spatial rules can
- * reject a spot: bounds, walkways, overlaps and fixtures.
+ * west to east). The first pass keeps the chairs inside the walls; when no such spot exists a second
+ * pass accepts any legal center, so a table that fits is never refused. The probe is empty, so only
+ * the spatial rules can reject a spot: bounds, walkways, overlaps and fixtures.
  */
 export function findOpenPlacement(
   input: LayoutInput,
@@ -613,19 +619,25 @@ export function findOpenPlacement(
     pinned: false,
   };
   const range = legalCenterRange(probe, input.venue);
-  const columns = Math.floor((range.maxX - range.minX) / PLACEMENT_STEP + EPS);
-  const rows = Math.floor((range.maxY - range.minY) / PLACEMENT_STEP + EPS);
-
-  for (let row = 0; row <= rows; row++) {
-    for (let column = 0; column <= columns; column++) {
-      const x = round2(range.minX + column * PLACEMENT_STEP);
-      const y = round2(range.minY + row * PLACEMENT_STEP);
-      const violations = evaluateLayoutRules({
-        ...input,
-        tables: [...input.tables, { ...probe, x, y }],
-      });
-      if (!violations.some((v) => v.entityIds.includes(PROBE_ID))) return { x, y };
+  const scan = (inset: number): Point2D | null => {
+    // Start on the same 0.5 m grid as the plain scan, at the first point at least `inset` inside.
+    const offset = Math.ceil(inset / PLACEMENT_STEP - EPS) * PLACEMENT_STEP;
+    const minX = range.minX + offset;
+    const minY = range.minY + offset;
+    const columns = Math.floor((range.maxX - inset - minX) / PLACEMENT_STEP + EPS);
+    const rows = Math.floor((range.maxY - inset - minY) / PLACEMENT_STEP + EPS);
+    for (let row = 0; row <= rows; row++) {
+      for (let column = 0; column <= columns; column++) {
+        const x = round2(minX + column * PLACEMENT_STEP);
+        const y = round2(minY + row * PLACEMENT_STEP);
+        const violations = evaluateLayoutRules({
+          ...input,
+          tables: [...input.tables, { ...probe, x, y }],
+        });
+        if (!violations.some((v) => v.entityIds.includes(PROBE_ID))) return { x, y };
+      }
     }
-  }
-  return null;
+    return null;
+  };
+  return scan(PLACEMENT_CHAIR_MARGIN) ?? scan(0);
 }

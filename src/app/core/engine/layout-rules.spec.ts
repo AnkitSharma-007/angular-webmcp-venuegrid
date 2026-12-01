@@ -1005,22 +1005,29 @@ describe('layout rules: summit gala shaped input', () => {
 });
 
 describe('findOpenPlacement', () => {
-  it('starts at the smallest legal center of an empty room', () => {
-    expect(findOpenPlacement(input({}), 'round', 2, 2)).toEqual({ x: 1, y: 1 });
-    expect(findOpenPlacement(input({}), 'rectangular', 3, 1.6)).toEqual({ x: 1.5, y: 0.8 });
+  it('starts at the first grid point that keeps the chairs inside an empty room', () => {
+    // The smallest legal center is (1, 1), but chairs reach 0.45 m past the table, so the scan starts
+    // one grid step further in.
+    expect(findOpenPlacement(input({}), 'round', 2, 2)).toEqual({ x: 1.5, y: 1.5 });
+    expect(findOpenPlacement(input({}), 'rectangular', 3, 1.6)).toEqual({ x: 2, y: 1.3 });
+  });
+
+  it('falls back to the smallest legal center when no spot keeps the chairs inside', () => {
+    const snug: LayoutInput = input({ venue: { ...VENUE, widthMeters: 2.5, heightMeters: 2.5 } });
+    expect(findOpenPlacement(snug, 'round', 2, 2)).toEqual({ x: 1, y: 1 });
   });
 
   it('scans west to east along a row, then moves down a row', () => {
     const corner = input({ tables: [table('table_1', { x: 1, y: 1 })] });
     // Centers closer than 3.2 m would leave less than the 1.20 m walkway; 4.0 m is still too close.
-    expect(findOpenPlacement(corner, 'round', 2, 2)).toEqual({ x: 4.5, y: 1 });
+    expect(findOpenPlacement(corner, 'round', 2, 2)).toEqual({ x: 4.5, y: 1.5 });
 
     const fullRow = input({
-      tables: [1, 4.5, 8, 11.5, 15, 18.5].map((x, i) => table(`row_${i}`, { x, y: 1 })),
+      tables: [1.5, 5, 8.5, 12, 15.5, 19].map((x, i) => table(`row_${i}`, { x, y: 1.5 })),
     });
-    // Row 4.0 is the first one far enough away (3.2 m from the tables above), and (1, 4), (1.5, 4)
-    // and (2, 4) are still within 3.16 m of the table at (1, 1).
-    expect(findOpenPlacement(fullRow, 'round', 2, 2)).toEqual({ x: 2.5, y: 4 });
+    // Row 4.5 is the first one far enough away (3.0 m from the tables above), and the points of that
+    // row up to x = 2.5 are still within 3.16 m of the table at (1.5, 1.5).
+    expect(findOpenPlacement(fullRow, 'round', 2, 2)).toEqual({ x: 3, y: 4.5 });
   });
 
   it('keeps clear of fixtures and their entrance buffer', () => {
@@ -1034,7 +1041,7 @@ describe('findOpenPlacement', () => {
       tables: [table('probe', { x: spot?.x, y: spot?.y })],
     });
     expect(placed).toEqual([]);
-    expect(spot).not.toEqual({ x: 1, y: 1 });
+    expect(spot).not.toEqual({ x: 1.5, y: 1.5 });
   });
 
   it('is not put off by issues that already exist elsewhere', () => {
@@ -1042,7 +1049,7 @@ describe('findOpenPlacement', () => {
       tables: [table('table_1', { x: 10, y: 7 }), table('table_2', { x: 10.5, y: 7 })],
     });
     expect(evaluateLayoutRules(crowded).length).toBeGreaterThan(0);
-    expect(findOpenPlacement(crowded, 'round', 2, 2)).toEqual({ x: 1, y: 1 });
+    expect(findOpenPlacement(crowded, 'round', 2, 2)).toEqual({ x: 1.5, y: 1.5 });
   });
 
   it('returns null when every spot would add a violation', () => {

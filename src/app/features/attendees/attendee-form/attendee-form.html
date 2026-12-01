@@ -115,6 +115,7 @@
         <div class="field vip">
           <span class="field-label" id="vg-enroll-vip-label">VIP guest</span>
           <mat-slide-toggle
+            hideIcon
             aria-labelledby="vg-enroll-vip-label"
             [checked]="attendeeForm.isVip().value()"
             (change)="setVip($event.checked)"

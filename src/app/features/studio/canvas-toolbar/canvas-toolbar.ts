@@ -34,6 +34,15 @@ function nextTableNumber(tables: readonly TableNode[]): number {
   return Math.max(0, ...numbers) + 1;
 }
 
+/** What each chair on the canvas means. The swatches in the key copy the canvas's chair styles. */
+const SEAT_KEY = [
+  { id: 'seated', label: 'Seated guest' },
+  { id: 'vip', label: 'VIP guest' },
+  { id: 'pinned', label: 'Pinned guest (locked)' },
+  { id: 'open', label: 'Open seat' },
+  { id: 'overflow', label: 'Over capacity' },
+] as const;
+
 /**
  * The floating dock under the floor plan: zoom, display toggles, Add Table and undo/redo. Every
  * button is a human control; the pan and zoom live in the `CanvasViewportState` the studio page
@@ -63,6 +72,9 @@ export class CanvasToolbar {
   protected readonly canUndo = this.floorPlan.canUndo;
   protected readonly canRedo = this.floorPlan.canRedo;
   protected readonly hint = signal<string | null>(null);
+  /** Whether the seat key card is open. Not remembered between visits. */
+  protected readonly keyOpen = signal(false);
+  protected readonly seatKey = SEAT_KEY;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stopHintTimer?.());
@@ -82,6 +94,10 @@ export class CanvasToolbar {
 
   protected toggleClearances(): void {
     this.floorPlan.setUi({ showClearances: !this.showClearances() });
+  }
+
+  protected toggleKey(): void {
+    this.keyOpen.update((open) => !open);
   }
 
   protected toggleLabels(): void {

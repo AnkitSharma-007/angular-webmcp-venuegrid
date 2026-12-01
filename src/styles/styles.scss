@@ -25,6 +25,29 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+// Switches: a quiet muted knob when off, cobalt when on. The knob position says which, so the
+// icons Material draws inside it are hidden (`hideIcon` on every toggle).
+.mat-mdc-slide-toggle {
+  --mat-slide-toggle-unselected-handle-color: var(--vg-ink-muted);
+  --mat-slide-toggle-unselected-hover-handle-color: var(--vg-ink);
+  --mat-slide-toggle-unselected-focus-handle-color: var(--vg-ink);
+  --mat-slide-toggle-unselected-pressed-handle-color: var(--vg-ink);
+  --mat-slide-toggle-unselected-track-color: var(--vg-surface-muted);
+  --mat-slide-toggle-unselected-hover-track-color: var(--vg-surface-muted);
+  --mat-slide-toggle-unselected-focus-track-color: var(--vg-surface-muted);
+  --mat-slide-toggle-unselected-pressed-track-color: var(--vg-surface-muted);
+  --mat-slide-toggle-track-outline-color: var(--vg-ink-muted);
+  --mat-slide-toggle-selected-track-color: var(--vg-cobalt);
+  --mat-slide-toggle-selected-hover-track-color: var(--vg-cobalt);
+  --mat-slide-toggle-selected-focus-track-color: var(--vg-cobalt);
+  --mat-slide-toggle-selected-pressed-track-color: var(--vg-cobalt);
+  --mat-slide-toggle-selected-track-outline-color: var(--vg-cobalt);
+  --mat-slide-toggle-selected-handle-color: var(--vg-on-cobalt);
+  --mat-slide-toggle-selected-hover-handle-color: var(--vg-on-cobalt);
+  --mat-slide-toggle-selected-focus-handle-color: var(--vg-on-cobalt);
+  --mat-slide-toggle-selected-pressed-handle-color: var(--vg-on-cobalt);
+}
+
 // The undo notice floats above the canvas dock, so the dock stays clickable while it is up.
 // Material sets its own margin on the container, so the selector names both classes.
 .cdk-overlay-pane:has(> .mat-mdc-snack-bar-container.vg-undo-notice) {

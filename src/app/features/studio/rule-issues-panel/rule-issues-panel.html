@@ -66,6 +66,7 @@
             <header class="preview-head">
               <h3 class="preview-title vg-display">Suggested seats</h3>
               <mat-slide-toggle
+                hideIcon
                 class="dietary"
                 [checked]="groupByDietary()"
                 (change)="setGroupByDietary($event.checked)"

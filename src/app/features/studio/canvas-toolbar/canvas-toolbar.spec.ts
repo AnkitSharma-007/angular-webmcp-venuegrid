@@ -50,6 +50,7 @@ describe('CanvasToolbar', () => {
       'Fit view',
       'Toggle clearances',
       'Toggle labels',
+      'Seat key',
       'Add table',
       'Undo',
       'Redo',
@@ -138,6 +139,32 @@ describe('CanvasToolbar', () => {
     });
   });
 
+  describe('seat key', () => {
+    const keyItems = (): string[] =>
+      [...host.querySelectorAll('.key-item')].map((item) => (item.textContent ?? '').trim());
+
+    it('is closed until the person asks for it', () => {
+      expect(host.querySelector('.key')).toBeNull();
+      expect(button('Seat key').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('opens a card that names every chair style, and closes again', () => {
+      press('Seat key');
+      expect(button('Seat key').getAttribute('aria-pressed')).toBe('true');
+      expect(host.querySelector('.key')?.getAttribute('aria-label')).toBe('Seat key');
+      expect(keyItems()).toEqual([
+        'Seated guest',
+        'VIP guest',
+        'Pinned guest (locked)',
+        'Open seat',
+        'Over capacity',
+      ]);
+
+      press('Seat key');
+      expect(host.querySelector('.key')).toBeNull();
+    });
+  });
+
   describe('undo and redo', () => {
     it('are disabled until there is something to undo or redo', () => {
       expect(button('Undo').disabled).toBe(true);
@@ -177,8 +204,8 @@ describe('CanvasToolbar', () => {
         id: 'table_7',
         label: 'T7 · New Table',
         shape: 'round',
-        x: 1,
-        y: 1,
+        x: 1.5,
+        y: 1.5,
         widthMeters: 2,
         heightMeters: 2,
         capacity: 6,

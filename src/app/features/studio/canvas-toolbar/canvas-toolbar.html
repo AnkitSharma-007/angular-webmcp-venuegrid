@@ -2,6 +2,20 @@
   <p class="hint" role="status">{{ text }}</p>
 }
 
+@if (keyOpen()) {
+  <section class="key" id="vg-seat-key" aria-label="Seat key">
+    <h2 class="key-title vg-eyebrow">Seat key</h2>
+    <ul class="key-list">
+      @for (item of seatKey; track item.id) {
+        <li class="key-item">
+          <span class="swatch" [class]="'swatch swatch-' + item.id" aria-hidden="true"></span>
+          {{ item.label }}
+        </li>
+      }
+    </ul>
+  </section>
+}
+
 <div class="dock" role="toolbar" aria-label="Floor plan tools">
   <div class="group" role="group" aria-label="Zoom">
     <button
@@ -60,6 +74,18 @@
       (click)="toggleLabels()"
     >
       <mat-icon>label</mat-icon>
+    </button>
+    <button
+      mat-icon-button
+      type="button"
+      aria-label="Seat key"
+      matTooltip="What the chair colors mean"
+      aria-controls="vg-seat-key"
+      [attr.aria-pressed]="keyOpen()"
+      [class.is-on]="keyOpen()"
+      (click)="toggleKey()"
+    >
+      <mat-icon>event_seat</mat-icon>
     </button>
     <button
       mat-icon-button

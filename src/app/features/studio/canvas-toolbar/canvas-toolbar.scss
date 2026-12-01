@@ -89,3 +89,65 @@ button[mat-icon-button] {
   pointer-events: auto;
   animation: vg-rise-in var(--vg-dur-base) var(--vg-ease-emphasized);
 }
+
+// The seat key: a small card above the dock. Swatches copy the chair styles of the canvas.
+.key {
+  min-width: 200px;
+  padding: var(--vg-space-3) var(--vg-space-4);
+  border: 1px solid var(--vg-border);
+  border-radius: var(--vg-radius-md);
+  background: var(--vg-glass);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px var(--vg-shadow-color);
+  color: var(--vg-ink);
+  pointer-events: auto;
+  animation: vg-rise-in var(--vg-dur-base) var(--vg-ease-emphasized);
+}
+
+.key-title {
+  margin: 0 0 var(--vg-space-2);
+}
+
+.key-list {
+  display: grid;
+  gap: var(--vg-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key-item {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-3);
+  font-size: 13px;
+}
+
+.swatch {
+  box-sizing: border-box;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vg-cobalt);
+}
+
+.swatch-vip {
+  background: var(--vg-brass);
+}
+
+.swatch-pinned {
+  background: var(--vg-cobalt);
+  outline: 1px solid var(--vg-ink);
+  outline-offset: 2px;
+}
+
+.swatch-open {
+  background: var(--vg-surface);
+  border: 1px dashed var(--vg-ink-muted);
+}
+
+.swatch-overflow {
+  background: var(--vg-vermilion-soft);
+  border: 1.5px solid var(--vg-vermilion);
+}
