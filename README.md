@@ -220,8 +220,14 @@ rejected and which ones waited for you.
 
 ## How the zero-trust guard works
 
-Agents are treated as untrusted callers. Every tool is built with `defineVgTool` and runs through **ToolGuard**.
-No tool can skip a step.
+Agents are treated as untrusted callers. Eleven tools are built with `defineVgTool` and run through
+**ToolGuard**. No tool can skip a step.
+
+The twelfth, `enroll_attendee`, is published by Angular Signal Forms from the enrollment form, so it does not
+use `defineVgTool`. Its form action runs every agent call, even one with a blank required field, and repeats
+ToolGuard's checks in the same order: the policy first (`POLICY_BLOCKED`), then strict Zod validation
+(`VALIDATION_ERROR`). Each call writes one audit line, and the agent's values are cleared from the form
+afterwards.
 
 ```
 agent call

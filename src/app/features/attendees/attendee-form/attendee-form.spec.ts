@@ -201,6 +201,59 @@ describe('AttendeeForm', () => {
     });
   });
 
+  describe.each([
+    ['an empty string', ''],
+    ['null', null],
+  ])('an agent call with %s in a required field', (_label, blank) => {
+    const expectReset = (): void => {
+      vi.advanceTimersByTime(0);
+      TestBed.tick();
+      expect(input('vg-enroll-first').value).toBe('');
+      expect(input('vg-enroll-last').value).toBe('');
+      expect(input('vg-enroll-company').value).toBe('');
+      expect(input('vg-enroll-role').value).toBe('Attendee');
+    };
+
+    it('is policy-blocked under observe_only, audited once and reset', async () => {
+      vi.useFakeTimers();
+      acl.revoke();
+      const auditBefore = acl.audit().length;
+
+      const answer = await run({ ...VALID, firstName: blank, company: 'Evil' });
+
+      expect(answer).toContain(POLICY_BLOCKED_MESSAGE);
+      expect(roster.attendees()).toHaveLength(24);
+      expect(acl.audit()).toHaveLength(auditBefore + 1);
+      expect(acl.audit()[0]).toMatchObject({
+        toolName: 'enroll_attendee',
+        source: 'signal_form',
+        outcome: 'POLICY_BLOCKED',
+      });
+      expectReset();
+    });
+
+    it('is a validation error under attendees_unlocked, audited once and reset', async () => {
+      vi.useFakeTimers();
+      acl.grant('attendees_unlocked', null);
+      const auditBefore = acl.audit().length;
+
+      const answer = await run({ ...VALID, firstName: blank });
+
+      expect(answer).toMatch(/^Form submission failed:/);
+      expect(answer).toContain('firstName: First name is required.');
+      expect(answer.match(/First name is required/g)).toHaveLength(1);
+      expect(roster.attendees()).toHaveLength(24);
+      expect(acl.audit()).toHaveLength(auditBefore + 1);
+      expect(acl.audit()[0]).toMatchObject({
+        toolName: 'enroll_attendee',
+        source: 'signal_form',
+        outcome: 'VALIDATION_ERROR',
+      });
+      expect(acl.audit()[0].summary).toContain('firstName: First name is required.');
+      expectReset();
+    });
+  });
+
   it('never blocks a person: the human submit still enrolls under observe_only, with no audit line', async () => {
     acl.revoke();
     const auditBefore = acl.audit().length;

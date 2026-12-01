@@ -44,6 +44,9 @@ export const ENROLL_ATTENDEE_DESCRIPTION =
 export const POLICY_BLOCKED_MESSAGE =
   'Enrolling attendees requires the Attendees Unlocked session policy; ask the organizer to grant it in Access Controls.';
 
+/** The form-level line when every problem is already shown on its field. */
+export const NOT_ENROLLED = 'Nobody was enrolled.';
+
 export const TAG_LIMIT = 8;
 export const TAG_MAX_LENGTH = 24;
 export const KEEP_ONE_TAG_HINT = 'Keep at least one tag';
@@ -115,7 +118,7 @@ function describeFieldIssue(key: keyof EnrollModel, issue: Issue, value: unknown
     case 'too_small': {
       const min = Number(issue.minimum);
       if (issue.origin === 'array') return 'Add at least one tag.';
-      return min <= 1
+      return min <= 1 || value === ''
         ? `${tagNo} ${isItem ? 'cannot be empty.' : 'is required.'}`
         : `${label} must be at least ${min} characters.`;
     }
@@ -137,6 +140,10 @@ function describeFieldIssue(key: keyof EnrollModel, issue: Issue, value: unknown
  * hand-written tool here: the tool's `execute` writes the agent's payload into the model and calls
  * `submit()`. A person submits the same form through `submitAsOrganizer`. Both reach one action,
  * which re-validates everything with strict Zod because Angular does not (R1.3).
+ *
+ * The tool's submit runs the action even when a validator fails (`ignoreValidators: 'all'`), so every
+ * agent call is policy-checked, audited and reset, in ToolGuard's order: policy, then validation.
+ * A person's submit keeps Angular's default and stops at the inline errors.
  */
 @Component({
   selector: 'vg-attendee-form',
@@ -188,7 +195,8 @@ export class AttendeeForm {
         description: ENROLL_ATTENDEE_DESCRIPTION,
         annotations: { consequentialHint: toolAnnotations(ENROLL_TOOL_NAME).consequentialHint },
       },
-      submission: { action: (field) => this.enroll(field) },
+      // The agent's way in: a blank required field must not skip the policy check and the audit.
+      submission: { action: (field) => this.enroll(field), ignoreValidators: 'all' },
     },
   );
 
@@ -235,7 +243,8 @@ export class AttendeeForm {
     this.notice.set('');
     this.submissionSource = 'human';
     try {
-      await submit(this.attendeeForm);
+      // Angular's default: the action runs only when the validators pass.
+      await submit(this.attendeeForm, { action: (field) => this.enroll(field) });
     } finally {
       this.submissionSource = 'signal_form';
     }
@@ -312,7 +321,15 @@ export class AttendeeForm {
       });
     };
 
-    // 1. Angular does not check the shape of an agent's payload, so check it here, strictly.
+    // 1. Only an agent needs the policy; the organizer is never blocked. It comes first, as in
+    // ToolGuard, so a blocked agent learns nothing from the validation.
+    if (fromAgent && !this.acl.canExecute('attendees_unlocked')) {
+      audit('POLICY_BLOCKED', POLICY_BLOCKED_MESSAGE);
+      this.resetSoon();
+      return { kind: 'policy_blocked', message: POLICY_BLOCKED_MESSAGE };
+    }
+
+    // 2. Angular does not check the shape of an agent's payload, so check it here, strictly.
     const parsed = EnrollAttendeePayload.safeParse(raw);
     if (!parsed.success) {
       const { errors, lines } = this.toErrors(field, parsed.error, raw);
@@ -321,13 +338,6 @@ export class AttendeeForm {
       return errors;
     }
     const payload = parsed.data;
-
-    // 2. Only an agent needs the policy; the organizer is never blocked.
-    if (fromAgent && !this.acl.canExecute('attendees_unlocked')) {
-      audit('POLICY_BLOCKED', POLICY_BLOCKED_MESSAGE);
-      this.resetSoon();
-      return { kind: 'policy_blocked', message: POLICY_BLOCKED_MESSAGE };
-    }
 
     // 3. The same guest is not enrolled twice.
     const same = (a: string, b: string): boolean =>
@@ -400,15 +410,20 @@ export class AttendeeForm {
       const message = describeFieldIssue(key, issue, value(key));
       if (seen.has(`${key}:${message}`)) continue;
       seen.add(`${key}:${message}`);
+      lines.push(`${key}: ${message}`);
       // Angular builds a field only for keys the payload has; a missing key can only be reported
       // on the form, so the message names it.
       const target: FieldTree<unknown> | undefined = field[key];
-      errors.push(
-        target
-          ? { kind: 'enroll_attendee', fieldTree: target, message }
-          : { kind: 'enroll_attendee', message: `${key}: ${message}` },
-      );
-      lines.push(`${key}: ${message}`);
+      if (!target) {
+        errors.push({ kind: 'enroll_attendee', message: `${key}: ${message}` });
+      } else if (
+        !target()
+          .errors()
+          .some((shown) => shown.message === message)
+      ) {
+        // A field's own validator (such as `required`) may already say the same thing.
+        errors.push({ kind: 'enroll_attendee', fieldTree: target, message });
+      }
     }
     if (rest.length > 0) {
       const formatted = formatZodIssues(
@@ -422,6 +437,8 @@ export class AttendeeForm {
         lines.push(line);
       }
     }
+    // An empty list reads as success to `submit()`, so a rejection always carries one error.
+    if (errors.length === 0) errors.push({ kind: 'enroll_attendee', message: NOT_ENROLLED });
     return { errors, lines };
   }
 
