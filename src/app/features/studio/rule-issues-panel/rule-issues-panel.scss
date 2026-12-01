@@ -14,6 +14,13 @@
     flex: 1 1 auto;
     min-height: 0;
   }
+
+  // Three labels must fit the 348 px panel without the scroll arrows hiding the last tab.
+  ::ng-deep .mat-mdc-tab {
+    flex-grow: 1;
+    min-width: 0;
+    padding-inline: var(--vg-space-3);
+  }
 }
 
 .tab-body {

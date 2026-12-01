@@ -479,6 +479,7 @@ describe('TableInspector', () => {
       expect(host.querySelector('[data-attendee-id="att_11"]')).toBeNull();
       expect(snackOpen).toHaveBeenCalledExactlyOnceWith('Tomás Rivera unassigned', 'Undo', {
         duration: 6_000,
+        panelClass: 'vg-undo-notice',
       });
 
       snackAction.next();
@@ -493,7 +494,10 @@ describe('TableInspector', () => {
 
       expect(floorPlan.tableById().has('table_6')).toBe(false);
       expect(roster.byId().get('att_20')?.tableId).toBeNull();
-      expect(snackOpen).toHaveBeenCalledExactlyOnceWith('T6 removed', 'Undo', { duration: 6_000 });
+      expect(snackOpen).toHaveBeenCalledExactlyOnceWith('T6 removed', 'Undo', {
+        duration: 6_000,
+        panelClass: 'vg-undo-notice',
+      });
       expect(host.querySelector('vg-table-inspector')).toBeNull();
       expect(context.names()).toEqual([]);
       expect(acl.approvals()).toHaveLength(0);

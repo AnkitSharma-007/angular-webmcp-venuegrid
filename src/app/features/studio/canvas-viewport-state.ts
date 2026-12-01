@@ -23,6 +23,9 @@ export class CanvasViewportState {
   private readonly viewportState = signal<Viewport>({ ...DEFAULT_VIEWPORT });
   private readonly containerState = signal<ContainerSize>({ width: 0, height: 0 });
 
+  /** True until the person pans or zooms; then the view stays where they put it. Fit view resets it. */
+  private autoFit = true;
+
   readonly viewport = this.viewportState.asReadonly();
   readonly container = this.containerState.asReadonly();
   readonly zoom = computed(() => this.viewportState().zoom);
@@ -34,11 +37,17 @@ export class CanvasViewportState {
   );
 
   setViewport(viewport: Viewport): void {
+    this.autoFit = false;
     this.viewportState.set({ ...viewport });
   }
 
+  /**
+   * Records the size of the canvas. While the person has not panned or zoomed, the whole room is
+   * fitted again, so opening the inspector or resizing the window never crops the floor.
+   */
   setContainer(size: ContainerSize): void {
     this.containerState.set({ width: size.width, height: size.height });
+    if (this.autoFit) this.fit();
   }
 
   /** Zooms around the center of the canvas, as the dock buttons and shortcuts do. */
@@ -49,12 +58,14 @@ export class CanvasViewportState {
 
   /** Zooms around a point in container px, as Ctrl/⌘ + wheel does. */
   zoomAround(factor: number, anchor: { x: number; y: number }): void {
+    this.autoFit = false;
     this.viewportState.update((vp) => zoomAt(vp, factor, anchor));
   }
 
   /** Shows the whole room, centered. Does nothing until the canvas has a size. */
   fit(): void {
     if (!this.hasSize()) return;
+    this.autoFit = true;
     this.viewportState.set(fitView(this.containerState(), this.floorPlan.venue()));
   }
 }

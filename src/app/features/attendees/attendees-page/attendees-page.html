@@ -85,7 +85,7 @@
         <td mat-cell *matCellDef="let row">
           <mat-slide-toggle
             [checked]="row.attendee.pinned"
-            [attr.aria-label]="'Pin ' + row.name"
+            [aria-label]="'Pin ' + row.name"
             (change)="setPinned(row.attendee, $event.checked)"
           />
         </td>

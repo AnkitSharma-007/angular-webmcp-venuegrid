@@ -16,6 +16,20 @@
   top: 0;
 }
 
+// Below 1200 px the form and the roster no longer fit side by side: the form goes on top.
+@media (max-width: 1199px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  // The roster comes first; the form follows below it.
+  .form-slot {
+    position: static;
+    order: 2;
+    max-width: var(--vg-form-card-width);
+  }
+}
+
 .main {
   display: flex;
   flex-direction: column;

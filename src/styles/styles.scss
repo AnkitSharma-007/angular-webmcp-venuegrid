@@ -25,6 +25,18 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+// The undo notice floats above the canvas dock, so the dock stays clickable while it is up.
+// Material sets its own margin on the container, so the selector names both classes.
+.cdk-overlay-pane:has(> .mat-mdc-snack-bar-container.vg-undo-notice) {
+  // The pane also covers the lifted margin, which must not swallow clicks meant for the dock.
+  pointer-events: none;
+}
+
+.mat-mdc-snack-bar-container.vg-undo-notice {
+  margin-bottom: 88px;
+  pointer-events: auto;
+}
+
 .vg-display {
   font-family: var(--vg-font-display);
   font-weight: 600;

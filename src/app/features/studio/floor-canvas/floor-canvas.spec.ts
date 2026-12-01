@@ -285,6 +285,26 @@ describe('FloorCanvas', () => {
       expect(k(viewport.viewport())).toBeCloseTo(632 / 14, 9);
     });
 
+    it('fits the room again when the canvas is resized, until the person pans or zooms', () => {
+      viewport.setContainer({ width: 1200, height: 800 });
+      TestBed.tick();
+
+      viewport.setContainer({ width: 800, height: 600 });
+      TestBed.tick();
+      expect(viewport.viewport()).toEqual(fitView({ width: 800, height: 600 }, floorPlan.venue()));
+
+      viewport.zoomBy(1.25);
+      const zoomed = viewport.viewport();
+      viewport.setContainer({ width: 1000, height: 700 });
+      TestBed.tick();
+      expect(viewport.viewport()).toEqual(zoomed);
+
+      viewport.fit();
+      viewport.setContainer({ width: 900, height: 650 });
+      TestBed.tick();
+      expect(viewport.viewport()).toEqual(fitView({ width: 900, height: 650 }, floorPlan.venue()));
+    });
+
     it('fits again when the room changes size, but not when the same room is restored', () => {
       viewport.setContainer({ width: 1200, height: 800 });
       TestBed.tick();

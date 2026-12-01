@@ -363,7 +363,8 @@
 
 .vg-legend {
   position: absolute;
-  top: var(--vg-space-3);
+  // Below the top ruler band, so the legend never covers the meter labels.
+  top: 52px;
   right: var(--vg-space-3);
   margin: 0;
   padding: var(--vg-space-1) var(--vg-space-3);
@@ -406,7 +407,8 @@
 }
 
 .vg-dimension-pill {
-  fill: var(--vg-vermilion-soft);
+  // Opaque, so table edges and chairs never show through the label in either theme.
+  fill: color-mix(in srgb, var(--vg-vermilion) 14%, var(--vg-canvas-bg));
 }
 
 .vg-dimension-label {

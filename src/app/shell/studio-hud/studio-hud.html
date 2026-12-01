@@ -26,9 +26,7 @@
       (click)="openIssues()"
     >
       <span class="dot" aria-hidden="true"></span>
-      @for (text of [healthText()]; track text) {
-        <span class="health-text">{{ text }}</span>
-      }
+      <span class="health-text">{{ healthText() }}</span>
     </button>
   </div>
 

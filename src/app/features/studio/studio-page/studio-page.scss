@@ -12,6 +12,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  container-type: inline-size;
 }
 
 vg-canvas-toolbar {
@@ -26,9 +27,29 @@ vg-canvas-toolbar {
   pointer-events: none;
 }
 
+// On a narrow canvas the dock fills the middle of the bottom edge, so the toast rides above it.
+@container (max-width: 1099px) {
+  .toast {
+    bottom: 76px;
+    max-width: calc(100% - 40px);
+  }
+}
+
 .side-panel {
   min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--vg-border);
   background: var(--vg-surface);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

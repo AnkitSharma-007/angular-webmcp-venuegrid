@@ -25,6 +25,7 @@ describe('UndoNotice', () => {
     expect(UNDO_NOTICE_MS).toBe(6_000);
     expect(open).toHaveBeenCalledExactlyOnceWith('Maya Lin unassigned', 'Undo', {
       duration: 6_000,
+      panelClass: 'vg-undo-notice',
     });
   });
 
