@@ -33,6 +33,31 @@
   }
 }
 
+.hud-center {
+  display: flex;
+  align-items: center;
+  gap: var(--vg-space-2);
+}
+
+.storage-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vg-space-1);
+  height: 32px;
+  padding: 0 var(--vg-space-3);
+  border-radius: var(--vg-radius-pill);
+  background: var(--vg-brass-soft);
+  color: var(--vg-brass-ink);
+  font: 500 13px/1 var(--vg-font-ui);
+  white-space: nowrap;
+}
+
+.storage-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
 .hud-left,
 .hud-right {
   display: flex;

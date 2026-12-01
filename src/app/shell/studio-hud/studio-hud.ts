@@ -14,6 +14,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { TIER_LABEL, TIER_RANK } from '../../core/domain/access-policy';
 import { AccessControlStore } from '../../core/state/access-control-store';
+import { AppStorage } from '../../core/state/app-storage';
 import { DEFAULT_POLICY_DURATION_MS } from '../../core/state/seed-scenario';
 import { FloorPlanStore } from '../../core/state/floor-plan-store';
 import { LayoutAnalysis } from '../../core/state/layout-analysis';
@@ -39,6 +40,23 @@ const NAV_LINKS = [
   { path: '/attendees', label: 'Attendees' },
   { path: '/controls', label: 'Access Controls' },
 ] as const;
+
+/** What the HUD says when saving is not working, or another tab changed the data. */
+interface StorageNotice {
+  text: string;
+  detail: string;
+}
+
+const NOT_SAVING: StorageNotice = {
+  text: 'Not saving',
+  detail:
+    'This browser is not saving VenueGrid data, so recent changes last only until you reload.',
+};
+
+const CHANGED_ELSEWHERE: StorageNotice = {
+  text: 'Changed in another tab',
+  detail: 'VenueGrid data changed in another tab. Reload to see it; changes made here replace it.',
+};
 
 const WEBMCP_TOOLTIP: Readonly<Record<WebMcpMode, string>> = {
   native: 'Native Chrome WebMCP',
@@ -76,6 +94,7 @@ export class StudioHud {
   private readonly themePreference = inject(ThemePreference);
   private readonly commands = inject(StudioCommands);
   private readonly dialog = inject(MatDialog);
+  private readonly storage = inject(AppStorage);
 
   /** Whether the WebMCP Inspector side panel is open. Bound two-way by the app shell. */
   readonly inspectorOpen = model(false);
@@ -90,6 +109,11 @@ export class StudioHud {
 
   protected readonly issueCount = computed(() => this.analysis.issueCount());
   protected readonly isClear = this.analysis.isClear;
+
+  protected readonly storageNotice = computed<StorageNotice | null>(() => {
+    if (this.storage.degraded()) return NOT_SAVING;
+    return this.storage.changedElsewhere() ? CHANGED_ELSEWHERE : null;
+  });
 
   protected readonly healthText = computed(() => {
     const count = this.issueCount();

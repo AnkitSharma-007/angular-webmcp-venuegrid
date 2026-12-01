@@ -2,7 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import * as z from 'zod';
 import { MemoryStorage } from '../../../testing/memory-storage';
 import { provideVgTestingCore, TEST_NOW } from '../../../testing/testing-providers';
-import { AppStorage, KEY_VALUE_STORAGE, STORAGE_KEYS, type KeyValueStorage } from './app-storage';
+import {
+  AppStorage,
+  KEY_VALUE_STORAGE,
+  STORAGE_KEYS,
+  VolatileStorage,
+  type KeyValueStorage,
+} from './app-storage';
 
 const ThemeSchema = z.enum(['light', 'dark']);
 const UiSchema = z.strictObject({ showClearances: z.boolean(), showLabels: z.boolean() });
@@ -147,6 +153,87 @@ describe('AppStorage', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  describe('degraded', () => {
+    it('is false while every save works', () => {
+      const { appStorage } = setup();
+      appStorage.write(STORAGE_KEYS.theme, 'dark');
+      expect(appStorage.degraded()).toBe(false);
+    });
+
+    it('turns on when a save fails and off when that key saves again', () => {
+      const storage = new MemoryStorage();
+      const realSet = storage.setItem.bind(storage);
+      let full = true;
+      storage.setItem = (key, value) => {
+        if (full && key === STORAGE_KEYS.floorPlan)
+          throw new DOMException('quota', 'QuotaExceededError');
+        realSet(key, value);
+      };
+      const { appStorage } = setup(storage);
+
+      expect(appStorage.write(STORAGE_KEYS.floorPlan, { a: 1 })).toBe(false);
+      expect(appStorage.degraded()).toBe(true);
+      expect(appStorage.write(STORAGE_KEYS.theme, 'dark')).toBe(true);
+      expect(appStorage.degraded()).toBe(true);
+
+      full = false;
+      expect(appStorage.write(STORAGE_KEYS.floorPlan, { a: 2 })).toBe(true);
+      expect(appStorage.degraded()).toBe(false);
+    });
+
+    it('treats a value JSON cannot represent as a failed save, without throwing', () => {
+      const { appStorage, storage } = setup();
+      const cyclic: Record<string, unknown> = {};
+      cyclic['self'] = cyclic;
+      expect(appStorage.write(STORAGE_KEYS.ui, cyclic)).toBe(false);
+      expect(storage.snapshot()[STORAGE_KEYS.ui]).toBeUndefined();
+      expect(appStorage.degraded()).toBe(true);
+    });
+
+    it('is on from the start when only volatile storage is available', () => {
+      TestBed.configureTestingModule({
+        providers: [{ provide: KEY_VALUE_STORAGE, useValue: new VolatileStorage() }],
+      });
+      expect(TestBed.inject(AppStorage).degraded()).toBe(true);
+    });
+  });
+
+  describe('changedElsewhere', () => {
+    const fromOtherTab = (key: string | null): void => {
+      window.dispatchEvent(new StorageEvent('storage', { key }));
+    };
+
+    it('turns on when another tab saves VenueGrid data', () => {
+      const { appStorage } = setup();
+      expect(appStorage.changedElsewhere()).toBe(false);
+      fromOtherTab(STORAGE_KEYS.floorPlan);
+      expect(appStorage.changedElsewhere()).toBe(true);
+    });
+
+    it('ignores preferences, the backup, the start-up probe and other sites', () => {
+      const { appStorage } = setup();
+      for (const key of [
+        STORAGE_KEYS.theme,
+        STORAGE_KEYS.ui,
+        STORAGE_KEYS.onboarding,
+        STORAGE_KEYS.backup,
+        'venuegrid.v1.__probe__',
+        'other-app',
+        null,
+      ]) {
+        fromOtherTab(key);
+      }
+      expect(appStorage.changedElsewhere()).toBe(false);
+    });
+
+    it('stops listening when the app is destroyed', () => {
+      const { appStorage } = setup();
+      TestBed.resetTestingModule();
+      fromOtherTab(STORAGE_KEYS.attendees);
+      expect(appStorage.changedElsewhere()).toBe(false);
+    });
+  });
+
   describe('default KEY_VALUE_STORAGE factory', () => {
     /** A Storage-like double, so the real localStorage is never touched. */
     function fakeLocalStorage(overrides: Partial<KeyValueStorage> = {}): KeyValueStorage {
@@ -163,6 +250,7 @@ describe('AppStorage', () => {
       const backing = fakeLocalStorage();
       vi.spyOn(window, 'localStorage', 'get').mockReturnValue(backing as Storage);
       const appStorage = TestBed.inject(AppStorage);
+      expect(appStorage.degraded()).toBe(false);
       appStorage.write(STORAGE_KEYS.theme, 'dark');
       expect(backing.getItem(STORAGE_KEYS.theme)).toBe('"dark"');
       expect(appStorage.read(STORAGE_KEYS.theme, ThemeSchema, 'light')).toBe('dark');
@@ -176,6 +264,7 @@ describe('AppStorage', () => {
       appStorage.write(STORAGE_KEYS.theme, 'dark');
       expect(appStorage.read(STORAGE_KEYS.theme, ThemeSchema, 'light')).toBe('dark');
       expect(warn).not.toHaveBeenCalled();
+      expect(appStorage.degraded()).toBe(true);
     });
 
     it('falls back to memory when localStorage throws on first use', () => {

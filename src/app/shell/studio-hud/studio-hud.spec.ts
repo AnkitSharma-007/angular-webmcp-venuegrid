@@ -8,6 +8,7 @@ import type { MockInstance } from 'vitest';
 import { FakeClock } from '../../../testing/fake-clock';
 import { provideVgTestingCore } from '../../../testing/testing-providers';
 import { AccessControlStore } from '../../core/state/access-control-store';
+import { AppStorage, KEY_VALUE_STORAGE, STORAGE_KEYS } from '../../core/state/app-storage';
 import { CLOCK } from '../../core/state/clock';
 import { FloorPlanStore } from '../../core/state/floor-plan-store';
 import { LayoutAnalysis } from '../../core/state/layout-analysis';
@@ -65,6 +66,40 @@ describe('StudioHud', () => {
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.style.removeProperty('color-scheme');
     document.documentElement.classList.remove('vg-theme-switching');
+  });
+
+  describe('storage notice', () => {
+    const notice = (): Element | null => host.querySelector('.storage-notice');
+
+    it('stays hidden while saving works', async () => {
+      await setup();
+      expect(notice()).toBeNull();
+    });
+
+    it('says when changes are not being saved', async () => {
+      await setup();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const storage = TestBed.inject(KEY_VALUE_STORAGE);
+      storage.setItem = () => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      };
+      TestBed.inject(AppStorage).write(STORAGE_KEYS.ui, { showClearances: true });
+      await fixture.whenStable();
+
+      expect(notice()?.getAttribute('role')).toBe('status');
+      expect(text(notice())).toContain('Not saving');
+      expect(text(notice())).toContain('last only until you reload');
+      warn.mockRestore();
+    });
+
+    it('says when another tab changed the data', async () => {
+      await setup();
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.floorPlan }));
+      await fixture.whenStable();
+
+      expect(text(notice())).toContain('Changed in another tab');
+      expect(text(notice())).toContain('Reload to see it');
+    });
   });
 
   describe('layout health pill', () => {

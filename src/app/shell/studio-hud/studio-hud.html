@@ -28,6 +28,13 @@
       <span class="dot" aria-hidden="true"></span>
       <span class="health-text">{{ healthText() }}</span>
     </button>
+    @if (storageNotice(); as notice) {
+      <span class="storage-notice" role="status" [matTooltip]="notice.detail">
+        <mat-icon class="storage-icon" aria-hidden="true">sync_problem</mat-icon>
+        <span>{{ notice.text }}</span>
+        <span class="visually-hidden">. {{ notice.detail }}</span>
+      </span>
+    }
   </div>
 
   <div class="hud-right">

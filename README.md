@@ -336,7 +336,10 @@ saved policy loads as revoked, never as a fresh grant. Nothing leaves your brows
 To restore the scenario, use **Help → Reset scenario…** in the top bar. This replaces the floor plan and
 seating; the access policy and audit log are kept. To clear everything, delete every `localStorage` key that
 starts with `venuegrid.v1.` (in your browser's developer tools under Application → Local storage), then
-reload. If `localStorage` is not available, the app keeps its state in memory for the session.
+reload. If `localStorage` is not available, or a save fails (for example when storage is full), the app keeps
+its state in memory for the session and the top bar shows **Not saving**. If another tab of the app saves
+the floor plan, roster, policy or audit log, the top bar shows **Changed in another tab**; reload to see
+those changes, because saving in this tab replaces them.
 
 Browser storage belongs to each site, so the live demo and a local copy on `localhost:4200` keep separate
 state. Resetting or clearing one does not affect the other, and each starts its own 15-minute policy on its

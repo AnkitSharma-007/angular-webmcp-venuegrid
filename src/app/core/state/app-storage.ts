@@ -1,4 +1,4 @@
-import { InjectionToken, Service, inject } from '@angular/core';
+import { DestroyRef, InjectionToken, Service, computed, inject, signal } from '@angular/core';
 import type { z } from 'zod';
 import { CLOCK } from './clock';
 
@@ -17,11 +17,21 @@ export const STORAGE_KEYS = {
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 
+/** The keys whose change in another tab means this tab shows, and saves over, old data. */
+const SHARED_DATA_KEYS: ReadonlySet<string> = new Set([
+  STORAGE_KEYS.floorPlan,
+  STORAGE_KEYS.attendees,
+  STORAGE_KEYS.policy,
+  STORAGE_KEYS.audit,
+]);
+
 /** The slice of the Web Storage API the app uses. */
 export interface KeyValueStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** True when nothing written survives a reload. */
+  readonly volatile?: boolean;
 }
 
 /** Map-backed storage; the fallback when `localStorage` is unavailable (and the base of the spec double). */
@@ -39,6 +49,11 @@ export class InMemoryStorage implements KeyValueStorage {
   removeItem(key: string): void {
     this.items.delete(key);
   }
+}
+
+/** The fallback when `localStorage` cannot be used: it works, but keeps nothing across a reload. */
+export class VolatileStorage extends InMemoryStorage {
+  readonly volatile = true;
 }
 
 /**
@@ -90,7 +105,7 @@ function createDefaultStorage(): KeyValueStorage {
     backing.removeItem(probe);
     return new SafeLocalStorage(backing);
   } catch {
-    return new InMemoryStorage();
+    return new VolatileStorage();
   }
 }
 
@@ -99,11 +114,34 @@ export const KEY_VALUE_STORAGE = new InjectionToken<KeyValueStorage>('KEY_VALUE_
   factory: createDefaultStorage,
 });
 
-/** Zod-validated JSON persistence over `KEY_VALUE_STORAGE`. */
+/**
+ * Zod-validated JSON persistence over `KEY_VALUE_STORAGE`. It also tells the HUD when saving is not
+ * working (`degraded`) and when another tab changed the same data (`changedElsewhere`).
+ */
 @Service()
 export class AppStorage {
   private readonly storage = inject(KEY_VALUE_STORAGE);
   private readonly clock = inject(CLOCK);
+  /** Keys whose latest save failed. A later successful save of the same key clears it. */
+  private readonly unsavedKeys = signal<ReadonlySet<StorageKey>>(new Set());
+  private readonly changedElsewhereState = signal(false);
+
+  /** True while some change will not survive a reload: no usable storage, or a save failed. */
+  readonly degraded = computed(() => this.storage.volatile === true || this.unsavedKeys().size > 0);
+  /** True once another tab saved VenueGrid data. Saving here replaces what that tab saved. */
+  readonly changedElsewhere = this.changedElsewhereState.asReadonly();
+
+  constructor() {
+    if (typeof window === 'undefined') return;
+    // `storage` events fire only for changes made by other tabs of the same origin.
+    const onStorage = (event: StorageEvent): void => {
+      if (event.key !== null && SHARED_DATA_KEYS.has(event.key)) {
+        this.changedElsewhereState.set(true);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', onStorage));
+  }
 
   /**
    * Returns the stored value when it parses and passes `schema`, and `fallback` when nothing is
@@ -152,18 +190,30 @@ export class AppStorage {
 
   /** Saves `value` as JSON. Returns `false` when it could not be saved and will not survive a reload. */
   write(key: StorageKey, value: unknown): boolean {
-    const serialized = JSON.stringify(value);
     try {
+      // Inside the `try`: a value JSON cannot represent (a cycle, a BigInt) is a failed save too.
+      const serialized = JSON.stringify(value);
       if (serialized === undefined) {
         this.storage.removeItem(key);
       } else {
         this.storage.setItem(key, serialized);
       }
+      this.markSaved(key, true);
       return true;
     } catch {
       console.warn(`[VenueGrid] Could not save "${key}"; changes stay in memory for this session.`);
+      this.markSaved(key, false);
       return false;
     }
+  }
+
+  private markSaved(key: StorageKey, saved: boolean): void {
+    const current = this.unsavedKeys();
+    if (current.has(key) !== saved) return;
+    const next = new Set(current);
+    if (saved) next.delete(key);
+    else next.add(key);
+    this.unsavedKeys.set(next);
   }
 
   /** Keeps the newest invalid text per key, so a second broken key never overwrites the first copy. */
