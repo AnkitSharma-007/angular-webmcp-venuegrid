@@ -33,6 +33,9 @@ export interface LayoutInput {
   rules: readonly PairingRule[];
 }
 
+/** What the spatial rules (bounds, table pairs, fixtures) read. Seating never changes them. */
+export type SpatialInput = Pick<LayoutInput, 'venue' | 'fixtures' | 'tables'>;
+
 export function violationId(code: RuleViolationCode, entityIds: readonly string[]): string {
   return `${code}:${entityIds.join('+')}`;
 }
@@ -63,14 +66,17 @@ export const ISSUE_TITLES: Readonly<Record<RuleViolationCode, string>> = {
 
 /** Pure and deterministic. Output order is semantic; see the numbered sections below. */
 export function evaluateLayoutRules(input: LayoutInput): RuleViolation[] {
-  return [
-    ...outOfBounds(input),
-    ...tablePairs(input),
-    ...fixtureCollisions(input),
-    ...overCapacity(input),
-    ...pairingViolations(input),
-    ...vipOutsideZone(input),
-  ];
+  return [...evaluateSpatialRules(input), ...evaluateSeatingRules(input)];
+}
+
+/** Rules 1-3, which depend only on where things stand. */
+export function evaluateSpatialRules(input: SpatialInput): RuleViolation[] {
+  return [...outOfBounds(input), ...tablePairs(input), ...fixtureCollisions(input)];
+}
+
+/** Rules 4-6, which depend on who sits where. */
+export function evaluateSeatingRules(input: SeatingInput): RuleViolation[] {
+  return [...overCapacity(input), ...pairingViolations(input), ...vipOutsideZone(input)];
 }
 
 function violation(
@@ -275,7 +281,7 @@ function wallBreaches(table: TableNode, venue: VenueDimensions): WallBreach[] {
   return breaches;
 }
 
-function outOfBounds({ tables, venue }: LayoutInput): RuleViolation[] {
+function outOfBounds({ tables, venue }: SpatialInput): RuleViolation[] {
   const result: RuleViolation[] = [];
   for (const table of tables) {
     const breaches = wallBreaches(table, venue);
@@ -315,7 +321,7 @@ function example(separation: Separation | null): string {
   return separation ? ` (e.g., ${separation.axis} ${separation.op} ${fmtM(separation.value)})` : '';
 }
 
-function tablePairs({ tables, venue }: LayoutInput): RuleViolation[] {
+function tablePairs({ tables, venue }: SpatialInput): RuleViolation[] {
   const result: RuleViolation[] = [];
   const min = venue.minWalkwayMeters;
   for (let i = 0; i < tables.length; i++) {
@@ -362,13 +368,18 @@ function tablePairs({ tables, venue }: LayoutInput): RuleViolation[] {
 
 // 3. FIXTURE_COLLISION ------------------------------------------------------------------
 
-function fixtureCollisions({ tables, fixtures, venue }: LayoutInput): RuleViolation[] {
+/** How close a table may come to a fixture: the entrance clearance for an entrance, otherwise 0. */
+function fixtureClearance(fixture: FixtureNode, venue: VenueDimensions): number {
+  return fixture.kind === 'entrance' ? venue.entranceClearanceMeters : 0;
+}
+
+function fixtureCollisions({ tables, fixtures, venue }: SpatialInput): RuleViolation[] {
   const result: RuleViolation[] = [];
   for (const table of tables) {
     for (const fixture of fixtures) {
       const gap = signedGap(tableShape(table), fixtureShape(fixture));
       const isEntrance = fixture.kind === 'entrance';
-      const required = isEntrance ? venue.entranceClearanceMeters : 0;
+      const required = fixtureClearance(fixture, venue);
       if (!(gap < required - EPS)) continue;
 
       const message = isEntrance
@@ -396,7 +407,7 @@ function fixtureCollisions({ tables, fixtures, venue }: LayoutInput): RuleViolat
 
 // 4. OVER_CAPACITY ----------------------------------------------------------------------
 
-function overCapacity(input: LayoutInput): RuleViolation[] {
+function overCapacity(input: SeatingInput): RuleViolation[] {
   const { tables, attendees } = input;
   const occupancy = occupancyMap(tables, attendees);
   const result: RuleViolation[] = [];
@@ -438,7 +449,7 @@ function overCapacity(input: LayoutInput): RuleViolation[] {
 
 const seatsPhrase = (n: number): string => `${n} open seats`;
 
-function pairingViolations(input: LayoutInput): RuleViolation[] {
+function pairingViolations(input: SeatingInput): RuleViolation[] {
   const { attendees, rules } = input;
   const byId = new Map(attendees.map((a) => [a.id, a]));
   const result: RuleViolation[] = [];
@@ -457,7 +468,7 @@ function pairingViolations(input: LayoutInput): RuleViolation[] {
 }
 
 function keepApartBroken(
-  input: LayoutInput,
+  input: SeatingInput,
   rule: PairingRule,
   a: Attendee,
   b: Attendee,
@@ -492,7 +503,7 @@ function keepApartBroken(
 }
 
 function seatTogetherBroken(
-  input: LayoutInput,
+  input: SeatingInput,
   rule: PairingRule,
   a: Attendee,
   b: Attendee,
@@ -544,7 +555,7 @@ function seatTogetherBroken(
 
 // 6. VIP_OUTSIDE_VIP_ZONE (warning) -----------------------------------------------------
 
-function vipOutsideZone(input: LayoutInput): RuleViolation[] {
+function vipOutsideZone(input: SeatingInput): RuleViolation[] {
   const { tables, attendees } = input;
   const occupancy = occupancyMap(tables, attendees);
   const vipTables = openUnpinnedTables(tables, occupancy, []).filter((e) => e.table.isVipZone);
@@ -587,23 +598,23 @@ const PLACEMENT_STEP = 0.5;
  * where its chairs still sit inside the room. Chairs are not part of the rules; this is for looks.
  */
 const PLACEMENT_CHAIR_MARGIN = 0.45;
-const PROBE_ID = '__placement_probe__';
 
 /**
  * The first spot where a new table of this shape and size adds no violation, or `null` when the room
  * has none. Candidates are table centers on a 0.5 m grid, scanned row by row (north to south, then
  * west to east). The first pass keeps the chairs inside the walls; when no such spot exists a second
  * pass accepts any legal center, so a table that fits is never refused. The probe is empty, so only
- * the spatial rules can reject a spot: bounds, walkways, overlaps and fixtures.
+ * the spatial rules can reject a spot: bounds, walkways, overlaps and fixtures. Each spot is tested
+ * with the same conditions those rules use, without building their messages.
  */
 export function findOpenPlacement(
-  input: LayoutInput,
+  input: SpatialInput,
   shape: TableShape,
   widthMeters: number,
   heightMeters: number,
 ): Point2D | null {
   const probe: TableNode = {
-    id: PROBE_ID,
+    id: '__placement_probe__',
     label: 'New Table',
     shape,
     x: 0,
@@ -614,7 +625,19 @@ export function findOpenPlacement(
     isVipZone: false,
     pinned: false,
   };
-  const range = legalCenterRange(probe, input.venue);
+  const { venue, tables, fixtures } = input;
+  const range = legalCenterRange(probe, venue);
+  const tableShapes = tables.map(tableShape);
+  const fixtureRules = fixtures.map((f) => ({
+    shape: fixtureShape(f),
+    clearance: fixtureClearance(f, venue),
+  }));
+  const isOpen = (candidate: TableNode): boolean => {
+    if (wallBreaches(candidate, venue).length > 0) return false;
+    const shape = tableShape(candidate);
+    if (tableShapes.some((t) => signedGap(t, shape) < venue.minWalkwayMeters - EPS)) return false;
+    return !fixtureRules.some((f) => signedGap(shape, f.shape) < f.clearance - EPS);
+  };
   const scan = (inset: number): Point2D | null => {
     // Start on the same 0.5 m grid as the plain scan, at the first point at least `inset` inside.
     const offset = Math.ceil(inset / PLACEMENT_STEP - EPS) * PLACEMENT_STEP;
@@ -626,11 +649,7 @@ export function findOpenPlacement(
       for (let column = 0; column <= columns; column++) {
         const x = round2(minX + column * PLACEMENT_STEP);
         const y = round2(minY + row * PLACEMENT_STEP);
-        const violations = evaluateLayoutRules({
-          ...input,
-          tables: [...input.tables, { ...probe, x, y }],
-        });
-        if (!violations.some((v) => v.entityIds.includes(PROBE_ID))) return { x, y };
+        if (isOpen({ ...probe, x, y })) return { x, y };
       }
     }
     return null;

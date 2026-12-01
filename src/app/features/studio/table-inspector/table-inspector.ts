@@ -25,6 +25,9 @@ import { WebMcpBridge } from '../../../core/webmcp/webmcp-bridge';
 import { UndoNotice } from '../../../shell/undo-notice/undo-notice';
 import { EDIT_FOCUSED_TABLE_SPEC } from '../studio-tools';
 
+/** Built once: every inspector registers the same descriptor while it is on screen. */
+const EDIT_FOCUSED_TABLE_TOOL = defineVgTool(EDIT_FOCUSED_TABLE_SPEC);
+
 /** Inspectors alive right now. D11 allows one: the page keeps a single view while focus moves. */
 let liveInspectors = 0;
 
@@ -86,7 +89,7 @@ export class TableInspector {
     // The tool lives exactly as long as this component. A refused registration is shown on the
     // badge and in the WebMCP Inspector instead of surfacing as an unhandled rejection.
     const bridge = inject(WebMcpBridge);
-    declareExperimentalWebMcpTool(defineVgTool(EDIT_FOCUSED_TABLE_SPEC)).catch((error: unknown) => {
+    declareExperimentalWebMcpTool(EDIT_FOCUSED_TABLE_TOOL).catch((error: unknown) => {
       this.toolRegistered.set(false);
       bridge.reportRegistrationError(EDIT_FOCUSED_TABLE_SPEC.name, error);
     });

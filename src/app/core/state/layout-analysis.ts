@@ -1,6 +1,7 @@
 import { Service, computed, inject } from '@angular/core';
 import {
-  evaluateLayoutRules,
+  evaluateSeatingRules,
+  evaluateSpatialRules,
   occupancyMap,
   openSeats,
   summarizeIssues,
@@ -14,15 +15,24 @@ export class LayoutAnalysis {
   private readonly floorPlan = inject(FloorPlanStore);
   private readonly roster = inject(AttendeeStore);
 
-  readonly issues = computed(() =>
-    evaluateLayoutRules({
+  // Two parts, so a seating change does not re-run the geometry. Spatial issues come first, as in
+  // `evaluateLayoutRules`.
+  private readonly spatialIssues = computed(() =>
+    evaluateSpatialRules({
       venue: this.floorPlan.venue(),
       fixtures: this.floorPlan.fixtures(),
+      tables: this.floorPlan.tables(),
+    }),
+  );
+  private readonly seatingIssues = computed(() =>
+    evaluateSeatingRules({
       tables: this.floorPlan.tables(),
       attendees: this.roster.attendees(),
       rules: this.roster.rules(),
     }),
   );
+
+  readonly issues = computed(() => [...this.spatialIssues(), ...this.seatingIssues()]);
 
   readonly issueCount = computed(() => this.issues().length);
   readonly errorCount = computed(() => this.issues().filter((v) => v.severity === 'error').length);

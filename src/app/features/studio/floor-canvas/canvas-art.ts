@@ -305,9 +305,11 @@ export function dimensionArt(
   const length = Math.hypot(dx, dy);
   // Overlapping tables have no gap to draw along, so the ticks stand on a horizontal line.
   const dir = length < 1e-6 ? { x: 1, y: 0 } : { x: dx / length, y: dy / length };
+  // Each tick crosses the dimension line at a right angle, half of it on either side.
   const half = TICK_LENGTH / 2;
+  const perp = { x: -dir.y * half, y: dir.x * half };
   const tick = (p: Point2D): string =>
-    `M${n3(p.x - -dir.y * half)} ${n3(p.y - dir.x * half)}L${n3(p.x + -dir.y * half)} ${n3(p.y + dir.x * half)}`;
+    `M${n3(p.x - perp.x)} ${n3(p.y - perp.y)}L${n3(p.x + perp.x)} ${n3(p.y + perp.y)}`;
 
   const label = `${fmtM(gap)} < ${fmtM(minWalkway)}`;
   const mid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };

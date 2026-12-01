@@ -12,7 +12,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import type { TableNode } from '../../../core/domain/venue';
 import { fmtVenue } from '../../../core/engine/geometry';
 import { findOpenPlacement } from '../../../core/engine/layout-rules';
-import { AttendeeStore } from '../../../core/state/attendee-store';
 import { CLOCK } from '../../../core/state/clock';
 import { FloorPlanStore } from '../../../core/state/floor-plan-store';
 import { StudioCommands } from '../../../core/state/studio-commands';
@@ -57,7 +56,6 @@ const SEAT_KEY = [
 })
 export class CanvasToolbar {
   private readonly floorPlan = inject(FloorPlanStore);
-  private readonly roster = inject(AttendeeStore);
   private readonly commands = inject(StudioCommands);
   private readonly viewport = inject(CanvasViewportState);
   private readonly clock = inject(CLOCK);
@@ -113,8 +111,6 @@ export class CanvasToolbar {
         venue,
         fixtures: this.floorPlan.fixtures(),
         tables,
-        attendees: this.roster.attendees(),
-        rules: this.roster.rules(),
       },
       NEW_TABLE.shape,
       NEW_TABLE.widthMeters,

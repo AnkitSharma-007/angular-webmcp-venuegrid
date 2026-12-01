@@ -58,6 +58,18 @@ describe('LayoutAnalysis on the seed scenario', () => {
     expect(analysis.openSeats('table_6')).toBe(3);
   });
 
+  it('keeps the spatial issues as they were when only the seating changes', () => {
+    const { analysis, roster } = setup();
+    const walkway = analysis.issues().find((v) => v.code === 'INSUFFICIENT_WALKWAY');
+    seat(roster, 'att_08', 'table_6');
+    expect(analysis.issues().find((v) => v.code === 'INSUFFICIENT_WALKWAY')).toBe(walkway);
+    expect(analysis.issues().map((v) => v.code)).toEqual([
+      'INSUFFICIENT_WALKWAY',
+      'KEEP_APART_BROKEN',
+      'SEAT_TOGETHER_BROKEN',
+    ]);
+  });
+
   it('re-evaluates when tables move through the floor plan store', () => {
     const { analysis, floorPlan } = setup();
     floorPlan.setTables(
