@@ -49,6 +49,24 @@ function matchMediaStub(query: string): MediaQueryList {
   };
 }
 
+/**
+ * Browsers expose `window` as an accessor on the global object; jsdom under Vitest makes it a plain
+ * data property. The WebMCP polyfill captures that accessor once, when it loads, and uses it to
+ * validate execution targets, so without a getter the real `executeTool` always fails. This runs
+ * before any spec imports the polyfill.
+ */
+function ensureWindowAccessor(): void {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  if (descriptor?.configurable && typeof descriptor.get !== 'function') {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get: () => globalThis,
+    });
+  }
+}
+
+ensureWindowAccessor();
 defineIfMissing(globalThis, 'PointerEvent', PointerEventStub);
 defineIfMissing(Element.prototype, 'setPointerCapture', () => undefined);
 defineIfMissing(Element.prototype, 'releasePointerCapture', () => undefined);

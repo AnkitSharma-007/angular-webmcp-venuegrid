@@ -13,40 +13,42 @@ interface ContractContext {
 }
 
 /**
- * Tries to install the real polyfill. jsdom may report `isSecureContext === false`, in which case
- * `installWebMCP()` does nothing and the real-polyfill suite is skipped.
+ * Installs the real polyfill and returns its context. jsdom is shared by the spec files that run in
+ * the same worker, so an earlier file may have left the fake `modelContext` on `document`; the
+ * installer skips a document that already has one. The fake is set aside while the polyfill installs
+ * and put back afterwards.
  */
-function probeRealPolyfill(): ContractContext | undefined {
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'isSecureContext');
+function installRealPolyfill(): ContractContext {
+  const secure = Object.getOwnPropertyDescriptor(globalThis, 'isSecureContext');
+  const leftover = Object.getOwnPropertyDescriptor(document, 'modelContext');
   if (!globalThis.isSecureContext) {
     Object.defineProperty(globalThis, 'isSecureContext', { value: true, configurable: true });
+  }
+  if (leftover) {
+    Reflect.deleteProperty(document, 'modelContext');
   }
   try {
     installWebMCP();
     const context: unknown = Reflect.get(Document.prototype, 'modelContext', document);
-    return context ? (context as ContractContext) : undefined;
-  } catch {
-    return undefined;
+    if (!context) {
+      throw new Error('installWebMCP() did not define Document.prototype.modelContext');
+    }
+    return context as ContractContext;
   } finally {
-    if (original) {
-      Object.defineProperty(globalThis, 'isSecureContext', original);
+    if (leftover) {
+      Object.defineProperty(document, 'modelContext', leftover);
+    }
+    if (secure) {
+      Object.defineProperty(globalThis, 'isSecureContext', secure);
     } else {
       Reflect.deleteProperty(globalThis, 'isSecureContext');
     }
   }
 }
 
-const REAL_CONTEXT = probeRealPolyfill();
+installRealPolyfill();
 
-/**
- * The polyfill validates execution targets with the native `window` getter of `globalThis`. Under
- * Vitest's jsdom environment `window` is a plain data property, so the real `executeTool` cannot run
- * here and the execution cases are skipped for the real polyfill only.
- */
-const REAL_EXECUTE_SUPPORTED =
-  typeof Object.getOwnPropertyDescriptor(globalThis, 'window')?.get === 'function';
-
-function contractCases(getContext: () => ContractContext, canExecute: boolean): void {
+function contractCases(getContext: () => ContractContext): void {
   const controllers: AbortController[] = [];
 
   afterEach(() => {
@@ -115,7 +117,7 @@ function contractCases(getContext: () => ContractContext, canExecute: boolean): 
     expect(await contractNames()).toEqual(['contract_abort']);
   });
 
-  it.skipIf(!canExecute)('passes a client with an AbortSignal to execute', async () => {
+  it('passes a client with an AbortSignal to execute', async () => {
     let received: unknown;
     await register('contract_signal', (_input, client) => {
       received = client.signal;
@@ -128,18 +130,15 @@ function contractCases(getContext: () => ContractContext, canExecute: boolean): 
     expect((received as AbortSignal).aborted).toBe(false);
   });
 
-  it.skipIf(!canExecute)(
-    'delivers the parsed input and resolves the JSON string of the result',
-    async () => {
-      await register('contract_echo', (input) => ({ echoed: input }));
+  it('delivers the parsed input and resolves the JSON string of the result', async () => {
+    await register('contract_echo', (input) => ({ echoed: input }));
 
-      const text = await execute('contract_echo', { x: 1, nested: { y: 'two' } });
+    const text = await execute('contract_echo', { x: 1, nested: { y: 'two' } });
 
-      expect(JSON.parse(text)).toEqual({ echoed: { x: 1, nested: { y: 'two' } } });
-    },
-  );
+    expect(JSON.parse(text)).toEqual({ echoed: { x: 1, nested: { y: 'two' } } });
+  });
 
-  it.skipIf(!canExecute)('rejects input that is not JSON serializable', async () => {
+  it('rejects input that is not JSON serializable', async () => {
     await register('contract_json');
 
     await expect(execute('contract_json', { big: 10n })).rejects.toMatchObject({
@@ -149,10 +148,10 @@ function contractCases(getContext: () => ContractContext, canExecute: boolean): 
 }
 
 describe('WebMCP contract: FakeModelContext', () => {
-  contractCases(() => globalThis.__vgFakeModelContext as unknown as ContractContext, true);
+  contractCases(() => globalThis.__vgFakeModelContext as unknown as ContractContext);
 });
 
-describe.skipIf(!REAL_CONTEXT)('WebMCP contract: real @mcp-b/webmcp-polyfill', () => {
+describe('WebMCP contract: real @mcp-b/webmcp-polyfill', () => {
   beforeEach(() => {
     // Expose the prototype getter that the polyfill installed, instead of the fake own property.
     Reflect.deleteProperty(document, 'modelContext');
@@ -163,10 +162,7 @@ describe.skipIf(!REAL_CONTEXT)('WebMCP contract: real @mcp-b/webmcp-polyfill', (
     Object.defineProperty(document, 'modelContext', { configurable: true, get: () => fake });
   });
 
-  contractCases(
-    () => Reflect.get(Document.prototype, 'modelContext', document) as ContractContext,
-    REAL_EXECUTE_SUPPORTED,
-  );
+  contractCases(() => Reflect.get(Document.prototype, 'modelContext', document) as ContractContext);
 });
 
 describe('FakeModelContext specifics', () => {
