@@ -1,0 +1,92 @@
+<h2 mat-dialog-title class="vg-display">Add pairing rule</h2>
+<form novalidate (submit)="submit($event)">
+  <mat-dialog-content class="body">
+    <div class="field">
+      <label class="field-label" for="vg-rule-type">Rule</label>
+      <select
+        id="vg-rule-type"
+        class="input"
+        [value]="type()"
+        (change)="setType(typeSelect.value)"
+        #typeSelect
+      >
+        @for (option of types; track option.value) {
+          <option [value]="option.value" [selected]="option.value === type()">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="vg-rule-first">First attendee</label>
+      <select
+        id="vg-rule-first"
+        class="input"
+        #firstSelect
+        [attr.aria-invalid]="visibleErrors().first ? 'true' : null"
+        [attr.aria-describedby]="visibleErrors().first ? 'vg-rule-first-error' : null"
+        (change)="first.set(firstSelect.value)"
+      >
+        <option value="" [selected]="first() === ''">Choose an attendee</option>
+        @for (option of firstOptions(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === first()">{{ option.label }}</option>
+        }
+      </select>
+      @if (visibleErrors().first; as message) {
+        <p id="vg-rule-first-error" class="error" role="alert">{{ message }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="vg-rule-second">Second attendee</label>
+      <select
+        id="vg-rule-second"
+        class="input"
+        #secondSelect
+        [attr.aria-invalid]="visibleErrors().second ? 'true' : null"
+        [attr.aria-describedby]="visibleErrors().second ? 'vg-rule-second-error' : null"
+        (change)="second.set(secondSelect.value)"
+      >
+        <option value="" [selected]="second() === ''">Choose an attendee</option>
+        @for (option of secondOptions(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === second()">
+            {{ option.label }}
+          </option>
+        }
+      </select>
+      @if (visibleErrors().second; as message) {
+        <p id="vg-rule-second-error" class="error" role="alert">{{ message }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="vg-rule-reason">Reason</label>
+      <input
+        id="vg-rule-reason"
+        class="input"
+        type="text"
+        autocomplete="off"
+        placeholder="For example: competing founders"
+        #reasonField
+        [attr.maxlength]="reasonMax"
+        [attr.aria-invalid]="visibleErrors().reason ? 'true' : null"
+        [attr.aria-describedby]="visibleErrors().reason ? 'vg-rule-reason-error' : null"
+        [value]="reason()"
+        (input)="reason.set(reasonField.value)"
+      />
+      @if (visibleErrors().reason; as message) {
+        <p id="vg-rule-reason-error" class="error" role="alert">{{ message }}</p>
+      }
+    </div>
+
+    @if (visibleErrors().pair; as message) {
+      <p class="error pair-error" role="alert">{{ message }}</p>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" (click)="cancel()">Cancel</button>
+    <button mat-flat-button type="submit">Add rule</button>
+  </mat-dialog-actions>
+</form>

@@ -25,6 +25,12 @@ export interface Attendee {
 
 export type PairingRuleType = 'seat_together' | 'keep_apart';
 
+/** How people read a rule type (roster rule cards, the Add Rule dialog). */
+export const PAIRING_RULE_TYPE_LABEL: Readonly<Record<PairingRuleType, string>> = {
+  seat_together: 'Seat together',
+  keep_apart: 'Keep apart',
+};
+
 export interface PairingRule {
   id: string;
   type: PairingRuleType;
