@@ -101,6 +101,54 @@ export const AttendeeStateSchema = z.strictObject({
   rules: z.array(PairingRuleSchema),
 });
 
+export type FloorPlanState = z.infer<typeof FloorPlanStateSchema>;
+export type AttendeeState = z.infer<typeof AttendeeStateSchema>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The entries of `list` that pass `item` on their own, or `null` when `list` is not an array. */
+function validItems<T>(list: unknown, item: z.ZodType<T>): T[] | null {
+  if (!Array.isArray(list)) return null;
+  return list.flatMap((entry) => {
+    const result = item.safeParse(entry);
+    return result.success ? [result.data] : [];
+  });
+}
+
+/**
+ * What can be kept of a stored floor plan that fails its schema: the venue, and every fixture and
+ * table that is valid on its own. `null` (use the seed) when the venue or a list is unusable, or
+ * when none of the stored tables is valid.
+ */
+export function salvageFloorPlan(stored: unknown): FloorPlanState | null {
+  if (!isRecord(stored)) return null;
+  const venue = VenueSchema.safeParse(stored['venue']);
+  const fixtures = validItems(stored['fixtures'], FixtureNodeSchema);
+  const tables = validItems(stored['tables'], TableNodeSchema);
+  if (!venue.success || fixtures === null || tables === null) return null;
+  if (tables.length === 0 && (stored['tables'] as unknown[]).length > 0) return null;
+  return { venue: venue.data, fixtures, tables };
+}
+
+/**
+ * What can be kept of a stored roster that fails its schema: every attendee that is valid on its
+ * own, and every valid rule whose two attendees were kept. `null` (use the seed) when a list is
+ * unusable, or when none of the stored attendees is valid.
+ */
+export function salvageAttendeeState(stored: unknown): AttendeeState | null {
+  if (!isRecord(stored)) return null;
+  const attendees = validItems(stored['attendees'], AttendeeSchema);
+  const rules = validItems(stored['rules'], PairingRuleSchema);
+  if (attendees === null || rules === null) return null;
+  if (attendees.length === 0 && (stored['attendees'] as unknown[]).length > 0) return null;
+  const kept = new Set(attendees.map((a) => a.id));
+  return {
+    attendees,
+    rules: rules.filter((rule) => rule.attendeeIds.every((id) => kept.has(id))),
+  };
+}
+
 /** `venuegrid.v1.ui`: canvas display preferences. */
 export const UiPrefsSchema = z.strictObject({
   showClearances: z.boolean(),

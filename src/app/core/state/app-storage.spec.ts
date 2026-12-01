@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import * as z from 'zod';
 import { MemoryStorage } from '../../../testing/memory-storage';
-import { provideVgTestingCore } from '../../../testing/testing-providers';
+import { provideVgTestingCore, TEST_NOW } from '../../../testing/testing-providers';
 import { AppStorage, KEY_VALUE_STORAGE, STORAGE_KEYS, type KeyValueStorage } from './app-storage';
 
 const ThemeSchema = z.enum(['light', 'dark']);
@@ -85,6 +85,29 @@ describe('AppStorage', () => {
 
     expect(appStorage.read(STORAGE_KEYS.ui, UiSchema, UI_DEFAULT, onInvalid)).toEqual(UI_DEFAULT);
     expect(onInvalid).not.toHaveBeenCalled();
+  });
+
+  it('copies an invalid value to the backup key before anyone can overwrite it', () => {
+    const stored = JSON.stringify({ showClearances: 'yes', showLabels: true });
+    const { appStorage, storage } = setup(
+      new MemoryStorage({ [STORAGE_KEYS.ui]: stored, [STORAGE_KEYS.theme]: '{not json' }),
+    );
+
+    appStorage.read(STORAGE_KEYS.ui, UiSchema, UI_DEFAULT);
+    appStorage.read(STORAGE_KEYS.theme, ThemeSchema, 'light');
+    appStorage.write(STORAGE_KEYS.ui, UI_DEFAULT);
+
+    expect(JSON.parse(storage.snapshot()[STORAGE_KEYS.backup])).toEqual({
+      [STORAGE_KEYS.ui]: { raw: stored, at: TEST_NOW },
+      [STORAGE_KEYS.theme]: { raw: '{not json', at: TEST_NOW },
+    });
+  });
+
+  it('writes no backup for a valid or missing value', () => {
+    const { appStorage, storage } = setup(new MemoryStorage({ [STORAGE_KEYS.theme]: '"dark"' }));
+    appStorage.read(STORAGE_KEYS.theme, ThemeSchema, 'light');
+    appStorage.read(STORAGE_KEYS.ui, UiSchema, UI_DEFAULT);
+    expect(storage.snapshot()[STORAGE_KEYS.backup]).toBeUndefined();
   });
 
   it('rejects unknown extra fields from strict schemas', () => {
@@ -190,10 +213,10 @@ describe('AppStorage', () => {
   });
 
   describe('STORAGE_KEYS', () => {
-    it('lists the seven keys, all under venuegrid.v1.', () => {
+    it('lists the eight keys, all under venuegrid.v1.', () => {
       const keys = Object.values(STORAGE_KEYS);
-      expect(keys).toHaveLength(7);
-      expect(new Set(keys).size).toBe(7);
+      expect(keys).toHaveLength(8);
+      expect(new Set(keys).size).toBe(8);
       for (const key of keys) expect(key.startsWith('venuegrid.v1.')).toBe(true);
     });
   });

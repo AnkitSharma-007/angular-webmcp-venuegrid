@@ -316,9 +316,11 @@ which one is active.
 
 ## Storage and reset
 
-VenueGrid keeps its state in `localStorage` under these keys. Every value is validated when it is loaded; an
-invalid value is replaced by its default, except the session policy: an invalid saved policy loads as revoked,
-never as a fresh grant. Nothing leaves your browser.
+VenueGrid keeps its state in `localStorage` under these keys. Every value is validated when it is loaded.
+Before an invalid value is replaced, its original text is copied to `venuegrid.v1.backup`. A floor plan or
+roster keeps every table, attendee and rule that is still valid, and falls back to the scenario only when
+nothing can be kept. Other invalid values are replaced by their default, except the session policy: an invalid
+saved policy loads as revoked, never as a fresh grant. Nothing leaves your browser.
 
 | Key                       | Content                                         |
 | ------------------------- | ----------------------------------------------- |
@@ -329,6 +331,7 @@ never as a fresh grant. Nothing leaves your browser.
 | `venuegrid.v1.theme`      | `"light"` or `"dark"`                           |
 | `venuegrid.v1.ui`         | Canvas display preferences                      |
 | `venuegrid.v1.onboarding` | Whether the Getting started guide was dismissed |
+| `venuegrid.v1.backup`     | The original text of values that failed to load |
 
 To restore the scenario, use **Help → Reset scenario…** in the top bar. This replaces the floor plan and
 seating; the access policy and audit log are kept. To clear everything, delete every `localStorage` key that

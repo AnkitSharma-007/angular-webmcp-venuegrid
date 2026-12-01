@@ -93,6 +93,26 @@ describe('AttendeeStore', () => {
     expect(store.rules()).toEqual([]);
   });
 
+  it('keeps every valid attendee, drops rules that name a dropped one, and backs up the original', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const partner: Attendee = { ...newcomer, id: 'att_27', firstName: 'Ola' };
+    const broken = { ...newcomer, id: 'att_26', dietaryOption: 'carnivore' };
+    const rules: PairingRule[] = [
+      { id: 'rule_k', type: 'keep_apart', attendeeIds: ['att_25', 'att_26'], reason: '' },
+      { id: 'rule_t', type: 'seat_together', attendeeIds: ['att_25', 'att_27'], reason: '' },
+    ];
+    const raw = JSON.stringify({ attendees: [newcomer, broken, partner], rules });
+    const { store, storage } = setup(new MemoryStorage({ [STORAGE_KEYS.attendees]: raw }));
+    TestBed.tick();
+
+    expect(store.attendees()).toEqual([newcomer, partner]);
+    expect(store.rules().map((r) => r.id)).toEqual(['rule_t']);
+    expect(JSON.parse(storage.snapshot()[STORAGE_KEYS.backup])[STORAGE_KEYS.attendees].raw).toBe(
+      raw,
+    );
+    warn.mockRestore();
+  });
+
   it('falls back to the seed when the stored roster is invalid', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const storage = new MemoryStorage({

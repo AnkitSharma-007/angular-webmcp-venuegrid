@@ -89,6 +89,7 @@ const EXPECTED_STORAGE_KEYS = [
   'venuegrid.v1.theme',
   'venuegrid.v1.ui',
   'venuegrid.v1.onboarding',
+  'venuegrid.v1.backup',
 ] as const;
 
 /** Every component in the app. A new component must be added here, which puts it under the guards. */
@@ -310,7 +311,7 @@ describe('release guards', () => {
   });
 
   describe('storage keys', () => {
-    it('stores everything under the seven venuegrid.v1 keys', () => {
+    it('stores everything under the eight venuegrid.v1 keys', () => {
       expect(Object.values(STORAGE_KEYS).sort()).toEqual([...EXPECTED_STORAGE_KEYS].sort());
       for (const key of Object.values(STORAGE_KEYS)) expect(key).toMatch(/^venuegrid\.v1\.\w+$/);
     });

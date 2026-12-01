@@ -1,5 +1,6 @@
 import { InjectionToken, Service, inject } from '@angular/core';
 import type { z } from 'zod';
+import { CLOCK } from './clock';
 
 /** Every persisted key. Reference keys only through this object. */
 export const STORAGE_KEYS = {
@@ -10,6 +11,8 @@ export const STORAGE_KEYS = {
   theme: 'venuegrid.v1.theme',
   ui: 'venuegrid.v1.ui',
   onboarding: 'venuegrid.v1.onboarding',
+  /** The raw text of stored values that failed to load, by key, so no data is lost for good. */
+  backup: 'venuegrid.v1.backup',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
@@ -100,12 +103,16 @@ export const KEY_VALUE_STORAGE = new InjectionToken<KeyValueStorage>('KEY_VALUE_
 @Service()
 export class AppStorage {
   private readonly storage = inject(KEY_VALUE_STORAGE);
+  private readonly clock = inject(CLOCK);
 
   /**
    * Returns the stored value when it parses and passes `schema`, and `fallback` when nothing is
    * stored. A stored value that is unreadable or fails `schema` logs `console.warn` and goes to
    * `onInvalid` (with the parsed JSON, or `undefined` when it is not JSON); `fallback` is used when
-   * there is no `onInvalid` or it returns `null`. Reading never changes what is stored.
+   * there is no `onInvalid` or it returns `null`.
+   *
+   * Reading never changes `key`. Stores save what they loaded straight away, so before an invalid
+   * value is replaced its raw text is copied to `venuegrid.v1.backup`.
    */
   read<T>(
     key: StorageKey,
@@ -126,13 +133,17 @@ export class AppStorage {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      console.warn(`[VenueGrid] Ignoring unreadable stored value for "${key}".`);
+      this.backUp(key, raw);
+      console.warn(
+        `[VenueGrid] Ignoring unreadable stored value for "${key}"; a copy is kept in "${STORAGE_KEYS.backup}".`,
+      );
       return invalid(undefined);
     }
     const result = schema.safeParse(parsed);
     if (!result.success) {
+      this.backUp(key, raw);
       console.warn(
-        `[VenueGrid] Ignoring stored value for "${key}" that no longer matches its schema.`,
+        `[VenueGrid] Ignoring stored value for "${key}" that no longer matches its schema; a copy is kept in "${STORAGE_KEYS.backup}".`,
       );
       return invalid(parsed);
     }
@@ -153,6 +164,21 @@ export class AppStorage {
       console.warn(`[VenueGrid] Could not save "${key}"; changes stay in memory for this session.`);
       return false;
     }
+  }
+
+  /** Keeps the newest invalid text per key, so a second broken key never overwrites the first copy. */
+  private backUp(key: StorageKey, raw: string): void {
+    if (key === STORAGE_KEYS.backup) return;
+    let backups: Record<string, unknown> = {};
+    try {
+      const current: unknown = JSON.parse(this.storage.getItem(STORAGE_KEYS.backup) ?? '{}');
+      if (typeof current === 'object' && current !== null && !Array.isArray(current)) {
+        backups = current as Record<string, unknown>;
+      }
+    } catch {
+      // An unreadable backup is replaced.
+    }
+    this.write(STORAGE_KEYS.backup, { ...backups, [key]: { raw, at: this.clock.now() } });
   }
 
   remove(key: StorageKey): void {

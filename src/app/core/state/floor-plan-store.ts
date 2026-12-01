@@ -1,6 +1,6 @@
 import { DestroyRef, Service, computed, effect, inject, signal } from '@angular/core';
 import type { Actor } from '../domain/access-policy';
-import { FloorPlanStateSchema, UiPrefsSchema } from '../domain/persisted-state';
+import { FloorPlanStateSchema, UiPrefsSchema, salvageFloorPlan } from '../domain/persisted-state';
 import type { FixtureNode, TableNode, VenueDimensions } from '../domain/venue';
 import { AppStorage, STORAGE_KEYS } from './app-storage';
 import { CLOCK } from './clock';
@@ -79,11 +79,13 @@ export class FloorPlanStore {
 
   constructor() {
     const seed = createSeedScenario(this.clock.now());
-    const plan = this.storage.read(STORAGE_KEYS.floorPlan, FloorPlanStateSchema, {
-      venue: seed.venue,
-      fixtures: seed.fixtures,
-      tables: seed.tables,
-    });
+    // A plan that fails its schema keeps every valid table; the seed is used only when nothing can be.
+    const plan = this.storage.read(
+      STORAGE_KEYS.floorPlan,
+      FloorPlanStateSchema,
+      { venue: seed.venue, fixtures: seed.fixtures, tables: seed.tables },
+      salvageFloorPlan,
+    );
     this.venueState.set(plan.venue);
     this.fixturesState.set(plan.fixtures);
     this.tablesState.set(plan.tables);

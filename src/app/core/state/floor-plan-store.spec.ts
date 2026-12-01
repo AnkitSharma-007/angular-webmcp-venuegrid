@@ -75,6 +75,56 @@ describe('FloorPlanStore', () => {
       expect(store.ui()).toEqual({ showClearances: true, showLabels: false });
     });
 
+    describe('with a stored plan that fails its schema', () => {
+      let warn: ReturnType<typeof vi.spyOn>;
+
+      beforeEach(() => {
+        warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      });
+
+      afterEach(() => {
+        warn.mockRestore();
+      });
+
+      it('keeps every valid table and backs up the original text', () => {
+        const stored = seed();
+        stored.tables[4] = { ...stored.tables[4], x: 15.2 };
+        stored.tables[2] = { ...stored.tables[2], capacity: 17 };
+        const raw = JSON.stringify({
+          venue: stored.venue,
+          fixtures: stored.fixtures,
+          tables: stored.tables,
+        });
+        const { store, storage } = setup(new MemoryStorage({ [STORAGE_KEYS.floorPlan]: raw }));
+        TestBed.tick();
+
+        expect(store.tables().map((t) => t.id)).toEqual([
+          'table_1',
+          'table_2',
+          'table_4',
+          'table_5',
+          'table_6',
+        ]);
+        expect(store.tableById().get('table_5')?.x).toBe(15.2);
+        expect(store.venue()).toEqual(stored.venue);
+        const backup = JSON.parse(storage.snapshot()[STORAGE_KEYS.backup]);
+        expect(backup[STORAGE_KEYS.floorPlan]).toEqual({ raw, at: TEST_NOW });
+        // What was kept is saved, so the next load is valid.
+        expect(JSON.parse(storage.snapshot()[STORAGE_KEYS.floorPlan]).tables).toHaveLength(5);
+      });
+
+      it('backs up unreadable JSON before the seed replaces it', () => {
+        const { store, storage } = setup(new MemoryStorage({ [STORAGE_KEYS.floorPlan]: '{oops' }));
+        TestBed.tick();
+
+        expect(store.tables()).toHaveLength(6);
+        expect(JSON.parse(storage.snapshot()[STORAGE_KEYS.backup])).toEqual({
+          [STORAGE_KEYS.floorPlan]: { raw: '{oops', at: TEST_NOW },
+        });
+        expect(JSON.parse(storage.snapshot()[STORAGE_KEYS.floorPlan]).tables).toHaveLength(6);
+      });
+    });
+
     it('falls back to the seed when the stored floor plan is invalid', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const storage = new MemoryStorage({ [STORAGE_KEYS.floorPlan]: '{"tables":"nope"}' });

@@ -1,6 +1,6 @@
 import { Service, computed, effect, inject, signal } from '@angular/core';
 import type { Attendee, PairingRule } from '../domain/attendee';
-import { AttendeeStateSchema } from '../domain/persisted-state';
+import { AttendeeStateSchema, salvageAttendeeState } from '../domain/persisted-state';
 import { AppStorage, STORAGE_KEYS } from './app-storage';
 import { CLOCK } from './clock';
 import { createSeedScenario } from './seed-scenario';
@@ -37,10 +37,13 @@ export class AttendeeStore {
 
   constructor() {
     const seed = createSeedScenario(this.clock.now());
-    const stored = this.storage.read(STORAGE_KEYS.attendees, AttendeeStateSchema, {
-      attendees: seed.attendees,
-      rules: seed.rules,
-    });
+    // A roster that fails its schema keeps every valid attendee; the seed is used only when nothing can be.
+    const stored = this.storage.read(
+      STORAGE_KEYS.attendees,
+      AttendeeStateSchema,
+      { attendees: seed.attendees, rules: seed.rules },
+      salvageAttendeeState,
+    );
     this.attendeesState.set(stored.attendees);
     this.rulesState.set(stored.rules);
 
