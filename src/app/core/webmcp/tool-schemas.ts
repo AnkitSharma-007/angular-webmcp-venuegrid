@@ -15,6 +15,18 @@ import { EPS } from '../engine/geometry';
 export const STUDIO_VIEWS = ['studio', 'attendees', 'controls'] as const;
 export type StudioView = (typeof STUDIO_VIEWS)[number];
 
+/**
+ * Budgets from Chrome's WebMCP guidance (R1.5). Names and descriptions are checked when a tool is
+ * defined; `outputMax` (characters of JSON) is enforced by ToolGuard on every result.
+ */
+export const TOOL_BUDGETS = {
+  nameMax: 30,
+  descriptionMax: 500,
+  parameterNameMax: 30,
+  parameterDescriptionMax: 150,
+  outputMax: 1_500,
+} as const;
+
 export const MAX_FIELD_ERRORS = 8;
 export const MAX_REJECTION_MESSAGE = 300;
 export const MAX_RETRY_HINT = 160;
@@ -390,6 +402,13 @@ export function toToolJsonSchema(schema: z.ZodType, io: 'input' | 'output'): Jso
   delete generated['$schema'];
   ensureRequired(generated);
   return generated;
+}
+
+/** The output schema a guarded tool publishes: its own result, or the guard's rejection envelope. */
+export function publishedOutputSchemaFor(output: z.ZodType): JsonObject {
+  return {
+    anyOf: [toToolJsonSchema(output, 'output'), toToolJsonSchema(GuardRejectionSchema, 'output')],
+  };
 }
 
 /** The strictness probe (D8): a strict input schema reports `unrecognized_keys` for a stray property. */

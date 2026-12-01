@@ -13,9 +13,8 @@ import { FloorPlanStore } from '../state/floor-plan-store';
 import { LayoutAnalysis } from '../state/layout-analysis';
 import { createSeedScenario } from '../state/seed-scenario';
 import { APP_TOOLS, VIEW_SETTLE_TIMEOUT_MS, provideAppWebMcpTools } from './app-tools';
-import { OUTPUT_BUDGET } from './tool-guard';
 import { VG_INVOCATION_SOURCE } from './tool-catalog';
-import { GuardRejectionSchema } from './tool-schemas';
+import { GuardRejectionSchema, TOOL_BUDGETS } from './tool-schemas';
 import { WebMcpBridge } from './webmcp-bridge';
 import { WEBMCP_RUNTIME, type ModelContextLike, type WebMcpRuntime } from './webmcp-runtime';
 
@@ -210,7 +209,7 @@ describe('inspect_venue_state', () => {
     };
     expect(tables).toHaveLength(6);
     expect(tables[0]).toMatchObject({ id: 'table_1', occupied: 7, capacity: 6, pinned: true });
-    expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);
+    expect(bytes(out)).toBeLessThanOrEqual(TOOL_BUDGETS.outputMax);
     expect(bytes(out)).toBeGreaterThan(1_000);
   });
 
@@ -276,7 +275,7 @@ describe('inspect_venue_state', () => {
       omittedTableCount?: number;
     };
 
-    expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);
+    expect(bytes(out)).toBeLessThanOrEqual(TOOL_BUDGETS.outputMax);
     expect(out.omittedTableCount).toBeGreaterThan(0);
     expect(out.tables.length + (out.omittedTableCount ?? 0)).toBe(12);
     expect(out.tables.map((table) => table.id)).toEqual(
@@ -330,7 +329,7 @@ describe('check_layout_rules', () => {
       summary: SEED_SUMMARY,
       issues: SEED_ISSUES,
     });
-    expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);
+    expect(bytes(out)).toBeLessThanOrEqual(TOOL_BUDGETS.outputMax);
     expect(JSON.stringify(out)).not.toContain('quickFix');
     expect(JSON.stringify(out)).not.toContain('"id"');
   });
@@ -393,7 +392,7 @@ describe('check_layout_rules', () => {
       issues: { code: string; entityIds: string[] }[];
     };
 
-    expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);
+    expect(bytes(out)).toBeLessThanOrEqual(TOOL_BUDGETS.outputMax);
     expect(out.issueCount).toBe(all.length);
     expect(out.issues.length).toBeGreaterThan(0);
     expect(out.issues.length).toBeLessThan(all.length);
@@ -433,7 +432,7 @@ describe('check_layout_rules', () => {
       issues: { severity: string; entityIds: string[] }[];
     };
 
-    expect(bytes(out)).toBeLessThanOrEqual(OUTPUT_BUDGET);
+    expect(bytes(out)).toBeLessThanOrEqual(TOOL_BUDGETS.outputMax);
     expect(out.issueCount).toBe(all.length);
     const keptWarnings = out.issues.filter((issue) => issue.severity === 'warning');
     expect(out.issues.filter((issue) => issue.severity === 'error')).toHaveLength(errors.length);

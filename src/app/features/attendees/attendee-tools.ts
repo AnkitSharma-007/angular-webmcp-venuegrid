@@ -7,12 +7,13 @@ import { LayoutAnalysis } from '../../core/state/layout-analysis';
 import { StudioCommands } from '../../core/state/studio-commands';
 import { defineVgTool } from '../../core/webmcp/define-tool';
 import { toolAnnotations } from '../../core/webmcp/tool-catalog';
-import { OUTPUT_BUDGET, type VgToolSpec } from '../../core/webmcp/tool-guard';
+import type { VgToolSpec } from '../../core/webmcp/tool-guard';
 import {
   DefinePairingRuleInput,
   DefinePairingRuleOutput,
   QueryAttendeesInput,
   QueryAttendeesOutput,
+  TOOL_BUDGETS,
 } from '../../core/webmcp/tool-schemas';
 
 type QueryInput = z.infer<typeof QueryAttendeesInput>;
@@ -35,7 +36,7 @@ function fitQueryResult(out: QueryOutput): QueryOutput {
       returnedCount: kept,
       attendees: out.attendees.slice(0, kept),
     };
-    if (JSON.stringify(candidate).length <= OUTPUT_BUDGET) return candidate;
+    if (JSON.stringify(candidate).length <= TOOL_BUDGETS.outputMax) return candidate;
   }
   return { ...out, returnedCount: 0, attendees: [] };
 }

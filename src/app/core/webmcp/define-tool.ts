@@ -1,15 +1,12 @@
 import { isDevMode, type WebMcpClient, type WebMcpToolDescriptor } from '@angular/core';
 import { createGuardedToolExecutor, type VgToolSpec } from './tool-guard';
 import type { ToolClientLike } from './webmcp-runtime';
-import { GuardRejectionSchema, isStrictInputSchema, toToolJsonSchema } from './tool-schemas';
-
-/** Budgets from Chrome's WebMCP guidance (R1.5). Descriptions and names are checked at definition time. */
-export const TOOL_BUDGETS = {
-  nameMax: 30,
-  descriptionMax: 500,
-  parameterNameMax: 30,
-  parameterDescriptionMax: 150,
-} as const;
+import {
+  TOOL_BUDGETS,
+  isStrictInputSchema,
+  publishedOutputSchemaFor,
+  toToolJsonSchema,
+} from './tool-schemas';
 
 /**
  * What goes back to the agent (D6). Guarded tools return their structured object as it is, because
@@ -72,12 +69,7 @@ export function defineVgTool<I, O>(spec: VgToolSpec<I, O>): WebMcpToolDescriptor
   }
   assertBudgets(spec, inputSchema);
 
-  const outputSchema = {
-    anyOf: [
-      toToolJsonSchema(spec.output, 'output'),
-      toToolJsonSchema(GuardRejectionSchema, 'output'),
-    ],
-  };
+  const outputSchema = publishedOutputSchemaFor(spec.output);
   const guarded = createGuardedToolExecutor(spec);
 
   const descriptor: WebMcpToolDescriptor = {

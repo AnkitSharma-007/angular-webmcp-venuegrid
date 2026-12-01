@@ -4,9 +4,8 @@ import type { RegisteredToolMeta, ToolScopeKind } from '../domain/tool-registry'
 import { CLOCK } from '../state/clock';
 import { TOOL_CATALOG, VG_INVOCATION_SOURCE, type ToolCatalogEntry } from './tool-catalog';
 import {
-  GuardRejectionSchema,
   TOOL_OUTPUT_SCHEMAS,
-  toToolJsonSchema,
+  publishedOutputSchemaFor,
   type GuardedToolName,
 } from './tool-schemas';
 import {
@@ -61,10 +60,7 @@ function asSchema(value: unknown): Record<string, unknown> | null {
 /** The published output schema of a guarded tool, rebuilt from Zod for contexts that drop it. */
 function publishedOutputSchema(name: string): Record<string, unknown> | null {
   const schema = TOOL_OUTPUT_SCHEMAS[name as GuardedToolName];
-  if (!schema) return null;
-  return {
-    anyOf: [toToolJsonSchema(schema, 'output'), toToolJsonSchema(GuardRejectionSchema, 'output')],
-  };
+  return schema ? publishedOutputSchemaFor(schema) : null;
 }
 
 /** Inspector tags (R7.1): `readOnly`, `approvalGate`, and `zodGuarded` (`signalForm` for the form tool). */

@@ -11,11 +11,10 @@ import {
   formatZodIssues,
   MAX_REJECTION_MESSAGE,
   MAX_RETRY_HINT,
+  TOOL_BUDGETS,
   type GuardRejection,
 } from './tool-schemas';
 
-/** Largest tool result, in characters of JSON, that an agent receives. */
-export const OUTPUT_BUDGET = 1_500;
 export const AUDIT_STRING_MAX = 200;
 export const AUDIT_PREVIEW_MAX = 400;
 
@@ -262,14 +261,14 @@ export function createGuardedToolExecutor<I, O>(
         return runtimeFailure('Tool produced an invalid result; no data was returned.');
       let data = checked.data;
       let text = JSON.stringify(data);
-      if (text.length > OUTPUT_BUDGET && spec.fitToBudget) {
+      if (text.length > TOOL_BUDGETS.outputMax && spec.fitToBudget) {
         const fitted = spec.output.safeParse(spec.fitToBudget(data));
         if (!fitted.success)
           return runtimeFailure('Tool produced an invalid result; no data was returned.');
         data = fitted.data;
         text = JSON.stringify(data);
       }
-      if (text.length > OUTPUT_BUDGET)
+      if (text.length > TOOL_BUDGETS.outputMax)
         return runtimeFailure('Output exceeded the 1,500-character budget.');
       writeAudit(
         outcome,

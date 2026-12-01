@@ -24,15 +24,15 @@ import { LayoutAnalysis } from './core/state/layout-analysis';
 import { StudioCommands } from './core/state/studio-commands';
 import { ThemePreference } from './core/state/theme-preference';
 import { APP_TOOLS } from './core/webmcp/app-tools';
-import { defineVgTool, TOOL_BUDGETS } from './core/webmcp/define-tool';
+import { defineVgTool } from './core/webmcp/define-tool';
 import { TOOL_CATALOG } from './core/webmcp/tool-catalog';
-import { OUTPUT_BUDGET } from './core/webmcp/tool-guard';
 import {
   GuardRejectionSchema,
   TOOL_OUTPUT_SCHEMAS,
   formatZodIssues,
   toToolJsonSchema,
   toolInputSchema,
+  TOOL_BUDGETS,
 } from './core/webmcp/tool-schemas';
 import { WebMcpBridge } from './core/webmcp/webmcp-bridge';
 import {
@@ -224,7 +224,7 @@ describe('release guards', () => {
     });
 
     it('budgets tool output at 1,500 characters', () => {
-      expect(OUTPUT_BUDGET).toBe(1_500);
+      expect(TOOL_BUDGETS.outputMax).toBe(1_500);
     });
   });
 

@@ -8,7 +8,7 @@ import { FloorPlanStore } from '../state/floor-plan-store';
 import { LayoutAnalysis } from '../state/layout-analysis';
 import { defineVgTool } from './define-tool';
 import { routeToolsFor, toolAnnotations } from './tool-catalog';
-import { OUTPUT_BUDGET, type VgToolSpec } from './tool-guard';
+import type { VgToolSpec } from './tool-guard';
 import {
   CheckLayoutRulesInput,
   CheckLayoutRulesOutput,
@@ -18,6 +18,7 @@ import {
   SwitchStudioViewInput,
   SwitchStudioViewOutput,
   type StudioView,
+  TOOL_BUDGETS,
 } from './tool-schemas';
 import { WebMcpBridge } from './webmcp-bridge';
 import { WEBMCP_RUNTIME } from './webmcp-runtime';
@@ -42,7 +43,7 @@ function fitVenueState(out: VenueState): VenueState {
       tables: out.tables.slice(0, kept),
       omittedTableCount: out.tables.length - kept,
     };
-    if (JSON.stringify(candidate).length <= OUTPUT_BUDGET) return candidate;
+    if (JSON.stringify(candidate).length <= TOOL_BUDGETS.outputMax) return candidate;
   }
   return { ...out, tables: [], omittedTableCount: out.tables.length };
 }
@@ -73,7 +74,7 @@ function fitLayoutReport(out: LayoutReport): LayoutReport {
   for (const index of dropOrder) {
     dropped.add(index);
     const candidate = withDropped();
-    if (JSON.stringify(candidate).length <= OUTPUT_BUDGET) return candidate;
+    if (JSON.stringify(candidate).length <= TOOL_BUDGETS.outputMax) return candidate;
   }
   return withDropped();
 }
